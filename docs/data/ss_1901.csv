@@ -1,5 +1,5 @@
 franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
-ARI,perdoge01,Geraldo Perdomo,SS,18.5,2021,2026
+ARI,perdoge01,Geraldo Perdomo,SS,18.7,2021,2026
 ARI,drewst01,Stephen Drew,SS,13.2,2006,2012
 ARI,ahmedni01,Nick Ahmed,SS,11.4,2014,2023
 ARI,bellja01,Jay Bell,SS,9.7,1998,2002
@@ -33,7 +33,7 @@ CIN,larkiba01,Barry Larkin,SS,70.5,1986,2004
 CIN,conceda01,Dave Concepción,SS,40.1,1970,1988
 CIN,mcmilro01,Roy McMillan,SS,18.6,1951,1960
 CIN,cozarza01,Zack Cozart,SS,15.7,2011,2017
-CIN,delacel01,Elly De La Cruz,SS,15.2,2023,2026
+CIN,delacel01,Elly De La Cruz,SS,15.1,2023,2026
 CLE,boudrlo01,Lou Boudreau,SS,61.7,1938,1950
 CLE,seweljo01,Joe Sewell,SS,45.8,1920,1930
 CLE,turnete01,Terry Turner,SS,38.9,1904,1918
@@ -42,7 +42,7 @@ CLE,chapmra01,Ray Chapman,SS,28.8,1912,1920
 COL,tulowtr01,Troy Tulowitzki,SS,39.6,2006,2015
 COL,storytr01,Trevor Story,SS,27,2016,2021
 COL,barmecl01,Clint Barmes,SS,9.3,2003,2010
-COL,tovarez01,Ezequiel Tovar,SS,6,2022,2026
+COL,tovarez01,Ezequiel Tovar,SS,6.1,2022,2026
 COL,weisswa01,Walt Weiss,SS,3.8,1994,1997
 DET,trammal01,Alan Trammell,SS,70.6,1977,1996
 DET,bushdo01,Donie Bush,SS,39.4,1908,1921
@@ -137,7 +137,7 @@ TBR,adamewi01,Willy Adames,SS,7.5,2018,2021
 TEX,andruel01,Elvis Andrus,SS,30.1,2009,2020
 TEX,youngmi02,Michael Young,SS,25.9,2000,2012
 TEX,rodrial01,Alex Rodriguez,SS,25.5,2001,2003
-TEX,seageco01,Corey Seager,SS,25.5,2022,2026
+TEX,seageco01,Corey Seager,SS,25.4,2022,2026
 TEX,francju01,Julio Franco,SS,20.2,1989,1993
 TOR,fernato01,Tony Fernández,SS,37.5,1983,2001
 TOR,bichebo01,Bo Bichette,SS,20.8,2019,2025

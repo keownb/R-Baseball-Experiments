@@ -1,6 +1,6 @@
 franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
 ARI,gonzalu01,Luis Gonzalez,OF,30,1999,2006
-ARI,carroco02,Corbin Carroll,OF,20.6,2022,2026
+ARI,carroco02,Corbin Carroll,OF,20.5,2022,2026
 ARI,polloaj01,AJ Pollock,OF,18.6,2012,2018
 ARI,finlest01,Steve Finley,OF,18,1999,2004
 ARI,peralda01,David Peralta,OF,15.7,2014,2022
@@ -21,7 +21,7 @@ BOS,bettsmo01,Mookie Betts,OF,42.5,2014,2019
 BOS,smithre06,Reggie Smith,OF,34.2,1966,1973
 CHC,willibi01,Billy Williams,OF,61.4,1961,1974
 CHC,sosasa01,Sammy Sosa,OF,58.8,1992,2004
-CHC,happia01,Ian Happ,OF,25.3,2017,2026
+CHC,happia01,Ian Happ,OF,25.1,2017,2026
 CHC,dawsoan01,Andre Dawson,OF,18.8,1987,1992
 CHC,crowape01,Pete Crow-Armstrong,OF,18,2023,2026
 CHW,ordonma01,Magglio Ordóñez,OF,25.3,1997,2004
@@ -65,7 +65,7 @@ LAA,downibr01,Brian Downing,OF,38,1978,1990
 LAA,erstada01,Darin Erstad,OF,32.6,1996,2006
 LAA,anderga01,Garret Anderson,OF,28.1,1994,2008
 LAD,daviswi02,Willie Davis,OF,53.6,1961,1973
-LAD,bettsmo01,Mookie Betts,OF,36.5,2020,2026
+LAD,bettsmo01,Mookie Betts,OF,36.4,2020,2026
 LAD,kempma01,Matt Kemp,OF,23,2006,2018
 LAD,mondera01,Raúl Mondesí,OF,21.6,1993,1999
 LAD,ethiean01,Andre Ethier,OF,21.5,2006,2017
@@ -81,7 +81,7 @@ MIL,oglivbe01,Ben Oglivie,OF,21.5,1978,1986
 MIL,lezcasi01,Sixto Lezcano,OF,19,1974,1980
 MIN,puckeki01,Kirby Puckett,OF,51.1,1984,1995
 MIN,olivato01,Tony Oliva,OF,43.1,1962,1976
-MIN,buxtoby01,Byron Buxton,OF,33.2,2015,2026
+MIN,buxtoby01,Byron Buxton,OF,33.1,2015,2026
 MIN,allisbo01,Bob Allison,OF,30.6,1961,1970
 MIN,hunteto01,Torii Hunter,OF,26.4,1997,2015
 NYM,strawda01,Darryl Strawberry,OF,36.6,1983,1990
@@ -111,7 +111,7 @@ PIT,mccutan01,Andrew McCutchen,OF,42.6,2009,2025
 PIT,parkeda01,Dave Parker,OF,34.8,1973,1983
 SDP,gwynnto01,Tony Gwynn,OF,69.2,1982,2001
 SDP,winfida01,Dave Winfield,OF,32,1973,1980
-SDP,tatisfe02,Fernando Tatis Jr.,OF,31.6,2019,2026
+SDP,tatisfe02,Fernando Tatis Jr.,OF,31.7,2019,2026
 SDP,richage01,Gene Richards,OF,19,1977,1983
 SDP,gilesbr02,Brian Giles,OF,17.4,2003,2009
 SEA,griffke02,Ken Griffey Jr.,OF,70.6,1989,2010

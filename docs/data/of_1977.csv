@@ -1,6 +1,6 @@
 franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
 ARI,gonzalu01,Luis Gonzalez,OF,30,1999,2006
-ARI,carroco02,Corbin Carroll,OF,20.6,2022,2026
+ARI,carroco02,Corbin Carroll,OF,20.5,2022,2026
 ARI,polloaj01,AJ Pollock,OF,18.6,2012,2018
 ARI,finlest01,Steve Finley,OF,18,1999,2004
 ARI,peralda01,David Peralta,OF,15.7,2014,2022
@@ -20,7 +20,7 @@ BOS,riceji01,Jim Rice,OF,42.3,1977,1989
 BOS,ramirma02,Manny Ramirez,OF,33.2,2001,2008
 BOS,greenmi01,Mike Greenwell,OF,25.8,1985,1996
 CHC,sosasa01,Sammy Sosa,OF,58.8,1992,2004
-CHC,happia01,Ian Happ,OF,25.3,2017,2026
+CHC,happia01,Ian Happ,OF,25.1,2017,2026
 CHC,dawsoan01,Andre Dawson,OF,18.8,1987,1992
 CHC,crowape01,Pete Crow-Armstrong,OF,18,2023,2026
 CHC,suzukse01,Seiya Suzuki,OF,16.2,2022,2026
@@ -64,7 +64,7 @@ LAA,salmoti01,Tim Salmon,OF,40.6,1992,2006
 LAA,downibr01,Brian Downing,OF,38,1978,1990
 LAA,erstada01,Darin Erstad,OF,32.6,1996,2006
 LAA,anderga01,Garret Anderson,OF,28.1,1994,2008
-LAD,bettsmo01,Mookie Betts,OF,36.5,2020,2026
+LAD,bettsmo01,Mookie Betts,OF,36.4,2020,2026
 LAD,kempma01,Matt Kemp,OF,23,2006,2018
 LAD,mondera01,Raúl Mondesí,OF,21.6,1993,1999
 LAD,ethiean01,Andre Ethier,OF,21.5,2006,2017
@@ -80,7 +80,7 @@ MIL,jenkige01,Geoff Jenkins,OF,22.1,1998,2007
 MIL,oglivbe01,Ben Oglivie,OF,21.5,1978,1986
 MIL,gomezca01,Carlos Gómez,OF,19,2010,2015
 MIN,puckeki01,Kirby Puckett,OF,51.1,1984,1995
-MIN,buxtoby01,Byron Buxton,OF,33.2,2015,2026
+MIN,buxtoby01,Byron Buxton,OF,33.1,2015,2026
 MIN,hunteto01,Torii Hunter,OF,26.4,1997,2015
 MIN,keplema01,Max Kepler,OF,20.5,2015,2024
 MIN,macksh01,Shane Mack,OF,19.6,1990,1994
@@ -110,7 +110,7 @@ PIT,vanslan01,Andy Van Slyke,OF,31,1987,1994
 PIT,martest01,Starling Marte,OF,28.2,2012,2019
 PIT,gilesbr02,Brian Giles,OF,26.1,1999,2003
 SDP,gwynnto01,Tony Gwynn,OF,69.2,1982,2001
-SDP,tatisfe02,Fernando Tatis Jr.,OF,31.6,2019,2026
+SDP,tatisfe02,Fernando Tatis Jr.,OF,31.7,2019,2026
 SDP,winfida01,Dave Winfield,OF,21.9,1977,1980
 SDP,richage01,Gene Richards,OF,19,1977,1983
 SDP,gilesbr02,Brian Giles,OF,17.4,2003,2009

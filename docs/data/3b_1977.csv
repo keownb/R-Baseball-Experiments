@@ -58,7 +58,7 @@ KCR,brettge01,George Brett,3B,74.1,1977,1993
 KCR,seitzke01,Kevin Seitzer,3B,17.3,1986,1991
 KCR,randajo01,Joe Randa,3B,14.9,1995,2004
 KCR,moustmi01,Mike Moustakas,3B,11.4,2011,2018
-KCR,garcima01,Maikel Garcia,3B,10.4,2022,2026
+KCR,garcima01,Maikel Garcia,3B,10.5,2022,2026
 LAA,glaustr01,Troy Glaus,3B,22.6,1998,2004
 LAA,figgich01,Chone Figgins,3B,22.4,2002,2009
 LAA,decindo01,Doug DeCinces,3B,18.9,1982,1987
@@ -109,7 +109,7 @@ PIT,madlobi01,Bill Madlock,3B,16.3,1979,1985
 PIT,hayeske01,Ke'Bryan Hayes,3B,14.5,2020,2025
 PIT,kingje01,Jeff King,3B,10.9,1989,1996
 PIT,morriji01,Jim Morrison,3B,8.2,1982,1987
-SDP,machama01,Manny Machado,3B,28.8,2019,2026
+SDP,machama01,Manny Machado,3B,28.7,2019,2026
 SDP,headlch01,Chase Headley,3B,18.3,2007,2018
 SDP,nevinph01,Phil Nevin,3B,17.8,1999,2005
 SDP,caminke01,Ken Caminiti,3B,17.5,1995,1998
@@ -122,7 +122,7 @@ SEA,blowemi01,Mike Blowers,3B,5.9,1992,1999
 SFG,willima04,Matt Williams,3B,34,1987,1996
 SFG,evansda01,Darrell Evans,3B,21,1977,1983
 SFG,sandopa01,Pablo Sandoval,3B,20.8,2008,2020
-SFG,chapmma01,Matt Chapman,3B,13.9,2024,2026
+SFG,chapmma01,Matt Chapman,3B,14,2024,2026
 SFG,muellbi02,Bill Mueller,3B,10.2,1996,2002
 STL,carpema01,Matt Carpenter,3B,26.7,2011,2024
 STL,rolensc01,Scott Rolen,3B,25.9,2002,2007

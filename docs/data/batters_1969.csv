@@ -2,8 +2,8 @@ franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
 ARI,goldspa01,Paul Goldschmidt,1B,39.9,2011,2018
 ARI,marteke01,Ketel Marte,2B,35.6,2017,2026
 ARI,gonzalu01,Luis Gonzalez,OF,30,1999,2006
-ARI,carroco02,Corbin Carroll,OF,20.6,2022,2026
-ARI,polloaj01,AJ Pollock,OF,18.6,2012,2018
+ARI,carroco02,Corbin Carroll,OF,20.5,2022,2026
+ARI,perdoge01,Geraldo Perdomo,SS,18.7,2021,2026
 ATL,jonesch06,Chipper Jones,3B,85.3,1993,2012
 ATL,jonesan01,Andruw Jones,OF,61,1996,2007
 ATL,murphda05,Dale Murphy,OF,47.2,1976,1990
@@ -66,7 +66,7 @@ LAA,grichbo01,Bobby Grich,2B,35.1,1977,1986
 LAA,erstada01,Darin Erstad,OF,32.6,1996,2006
 LAD,ceyro01,Ron Cey,3B,47.7,1971,1982
 LAD,garvest01,Steve Garvey,1B,36.7,1969,1982
-LAD,bettsmo01,Mookie Betts,OF,36.5,2020,2026
+LAD,bettsmo01,Mookie Betts,OF,36.4,2020,2026
 LAD,turneju01,Justin Turner,3B,34.6,2014,2022
 LAD,guerrpe01,Pedro Guerrero,1B,32.7,1978,1988
 MIA,stantmi03,Giancarlo Stanton,OF,35.9,2010,2017
@@ -111,8 +111,8 @@ PIT,parkeda01,Dave Parker,OF,34.8,1973,1983
 PIT,vanslan01,Andy Van Slyke,OF,31,1987,1994
 SDP,gwynnto01,Tony Gwynn,OF,69.2,1982,2001
 SDP,winfida01,Dave Winfield,OF,32,1973,1980
-SDP,tatisfe02,Fernando Tatis Jr.,OF,31.6,2019,2026
-SDP,machama01,Manny Machado,3B,28.8,2019,2026
+SDP,tatisfe02,Fernando Tatis Jr.,OF,31.7,2019,2026
+SDP,machama01,Manny Machado,3B,28.7,2019,2026
 SDP,gonzaad01,Adrián González,1B,20.4,2006,2010
 SEA,griffke02,Ken Griffey Jr.,OF,70.6,1989,2010
 SEA,martied01,Edgar Martínez,3B,68.4,1987,2004

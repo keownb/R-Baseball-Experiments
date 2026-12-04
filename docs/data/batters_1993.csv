@@ -2,8 +2,8 @@ franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
 ARI,goldspa01,Paul Goldschmidt,1B,39.9,2011,2018
 ARI,marteke01,Ketel Marte,2B,35.6,2017,2026
 ARI,gonzalu01,Luis Gonzalez,OF,30,1999,2006
-ARI,carroco02,Corbin Carroll,OF,20.6,2022,2026
-ARI,polloaj01,AJ Pollock,OF,18.6,2012,2018
+ARI,carroco02,Corbin Carroll,OF,20.5,2022,2026
+ARI,perdoge01,Geraldo Perdomo,SS,18.7,2021,2026
 ATL,jonesch06,Chipper Jones,3B,85.3,1993,2012
 ATL,jonesan01,Andruw Jones,OF,61,1996,2007
 ATL,freemfr01,Freddie Freeman,1B,43,2010,2021
@@ -23,7 +23,7 @@ CHC,sosasa01,Sammy Sosa,OF,58.2,1993,2004
 CHC,rizzoan01,Anthony Rizzo,1B,37.1,2012,2021
 CHC,gracema01,Mark Grace,1B,29.3,1993,2000
 CHC,bryankr01,Kris Bryant,3B,28,2015,2021
-CHC,happia01,Ian Happ,OF,25.3,2017,2026
+CHC,happia01,Ian Happ,OF,25.1,2017,2026
 CHW,thomafr04,Frank Thomas,1B,52,1993,2005
 CHW,abreujo02,José Abreu,1B,31.3,2014,2022
 CHW,konerpa01,Paul Konerko,1B,29.2,1999,2014
@@ -64,7 +64,7 @@ LAA,salmoti01,Tim Salmon,OF,40.8,1993,2006
 LAA,erstada01,Darin Erstad,OF,32.6,1996,2006
 LAA,kendrho01,Howie Kendrick,2B,28.5,2006,2014
 LAA,anderga01,Garret Anderson,OF,28.1,1994,2008
-LAD,bettsmo01,Mookie Betts,OF,36.5,2020,2026
+LAD,bettsmo01,Mookie Betts,OF,36.4,2020,2026
 LAD,turneju01,Justin Turner,3B,34.6,2014,2022
 LAD,piazzmi01,Mike Piazza,C,31.8,1993,1998
 LAD,muncyma01,Max Muncy,3B,31.1,2018,2026
@@ -80,7 +80,7 @@ MIL,cirilje01,Jeff Cirillo,3B,26.2,1994,2006
 MIL,jenkige01,Geoff Jenkins,OF,22.1,1998,2007
 MIL,turanbr02,Brice Turang,2B,19.1,2023,2026
 MIN,mauerjo01,Joe Mauer,C,55.6,2004,2018
-MIN,buxtoby01,Byron Buxton,OF,33.2,2015,2026
+MIN,buxtoby01,Byron Buxton,OF,33.1,2015,2026
 MIN,knoblch01,Chuck Knoblauch,2B,29.8,1993,1997
 MIN,hunteto01,Torii Hunter,OF,26.4,1997,2015
 MIN,doziebr01,Brian Dozier,2B,23.2,2012,2018
@@ -109,8 +109,8 @@ PIT,kendaja01,Jason Kendall,C,30.7,1996,2004
 PIT,martest01,Starling Marte,OF,28.2,2012,2019
 PIT,gilesbr02,Brian Giles,OF,26.1,1999,2003
 PIT,reynobr01,Bryan Reynolds,OF,24.7,2019,2026
-SDP,tatisfe02,Fernando Tatis Jr.,OF,31.6,2019,2026
-SDP,machama01,Manny Machado,3B,28.8,2019,2026
+SDP,tatisfe02,Fernando Tatis Jr.,OF,31.7,2019,2026
+SDP,machama01,Manny Machado,3B,28.7,2019,2026
 SDP,gonzaad01,Adrián González,1B,20.4,2006,2010
 SDP,gwynnto01,Tony Gwynn,OF,20.4,1993,2001
 SDP,headlch01,Chase Headley,3B,18.3,2007,2018

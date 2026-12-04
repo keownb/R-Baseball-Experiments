@@ -1,5 +1,5 @@
 franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
-ARI,perdoge01,Geraldo Perdomo,SS,18.5,2021,2026
+ARI,perdoge01,Geraldo Perdomo,SS,18.7,2021,2026
 ARI,drewst01,Stephen Drew,SS,13.2,2006,2012
 ARI,ahmedni01,Nick Ahmed,SS,11.4,2014,2023
 ARI,bellja01,Jay Bell,SS,9.7,1998,2002
@@ -28,10 +28,10 @@ CHW,ramiral03,Alexei Ramírez,SS,23.5,2008,2015
 CHW,valenjo03,José Valentín,SS,16.9,2000,2004
 CHW,anderti01,Tim Anderson,SS,16.7,2016,2023
 CHW,uribeju01,Juan Uribe,SS,7.3,2004,2008
-CHW,montgco01,Colson Montgomery,SS,5.1,2025,2026
+CHW,montgco01,Colson Montgomery,SS,5,2025,2026
 CIN,larkiba01,Barry Larkin,SS,39.5,1993,2004
 CIN,cozarza01,Zack Cozart,SS,15.7,2011,2017
-CIN,delacel01,Elly De La Cruz,SS,15.2,2023,2026
+CIN,delacel01,Elly De La Cruz,SS,15.1,2023,2026
 CIN,lopezfe01,Felipe López,SS,4.2,2003,2006
 CIN,aurilri01,Rich Aurilia,SS,3,2005,2006
 CLE,vizquom01,Omar Vizquel,SS,30.2,1994,2004
@@ -42,7 +42,7 @@ CLE,rosaram01,Amed Rosario,SS,5.8,2021,2023
 COL,tulowtr01,Troy Tulowitzki,SS,39.6,2006,2015
 COL,storytr01,Trevor Story,SS,27,2016,2021
 COL,barmecl01,Clint Barmes,SS,9.3,2003,2010
-COL,tovarez01,Ezequiel Tovar,SS,6,2022,2026
+COL,tovarez01,Ezequiel Tovar,SS,6.1,2022,2026
 COL,weisswa01,Walt Weiss,SS,3.8,1994,1997
 DET,guillca01,Carlos Guillén,SS,18.6,2004,2011
 DET,peraljh01,Jhonny Peralta,SS,8.7,2010,2013
@@ -67,7 +67,7 @@ LAA,disarga01,Gary Disarcina,SS,10.1,1993,2000
 LAD,seageco01,Corey Seager,SS,20.9,2015,2021
 LAD,furcara02,Rafael Furcal,SS,15.7,2006,2011
 LAD,ramirha01,Hanley Ramírez,SS,9.7,2012,2014
-LAD,rojasmi02,Miguel Rojas,SS,8.6,2014,2026
+LAD,rojasmi02,Miguel Rojas,SS,8.5,2014,2026
 LAD,turnetr01,Trea Turner,SS,7.6,2021,2022
 MIA,ramirha01,Hanley Ramírez,SS,26.9,2006,2012
 MIA,lopezot01,Otto Lopez,SS,12.5,2024,2026
@@ -94,6 +94,7 @@ NYY,jeterde01,Derek Jeter,SS,71.3,1995,2014
 NYY,rodrial01,Alex Rodriguez,SS,53.8,2004,2016
 NYY,gregodi01,Didi Gregorius,SS,14.8,2015,2019
 NYY,volpean01,Anthony Volpe,SS,9.5,2023,2026
+NYY,cabaljo01,José Caballero,SS,3.3,2025,2026
 NYY,castrst01,Starlin Castro,SS,3.3,2016,2017
 OAK,tejadmi01,Miguel Tejada,SS,22.1,1997,2003
 OAK,lowrije01,Jed Lowrie,SS,9,2013,2022
@@ -103,7 +104,7 @@ OAK,bordimi01,Mike Bordick,SS,5.6,1993,1996
 PHI,rolliji01,Jimmy Rollins,SS,47.6,2000,2014
 PHI,turnetr01,Trea Turner,SS,11.6,2023,2026
 PHI,segurje01,Jean Segura,SS,8.9,2019,2022
-PHI,sosaed01,Edmundo Sosa,SS,6.9,2022,2026
+PHI,sosaed01,Edmundo Sosa,SS,6.8,2022,2026
 PHI,stockke01,Kevin Stocker,SS,3.5,1993,1997
 PIT,wilsoja02,Jack Wilson,SS,21.3,2001,2009
 PIT,bellja01,Jay Bell,SS,12.7,1993,1996
@@ -138,7 +139,7 @@ TBR,adamewi01,Willy Adames,SS,7.5,2018,2021
 TEX,andruel01,Elvis Andrus,SS,30.1,2009,2020
 TEX,youngmi02,Michael Young,SS,25.9,2000,2012
 TEX,rodrial01,Alex Rodriguez,SS,25.5,2001,2003
-TEX,seageco01,Corey Seager,SS,25.5,2022,2026
+TEX,seageco01,Corey Seager,SS,25.4,2022,2026
 TEX,kineris01,Isiah Kiner-Falefa,SS,7.8,2018,2021
 TOR,bichebo01,Bo Bichette,SS,20.8,2019,2025
 TOR,scutama01,Marco Scutaro,SS,9.8,2008,2009
