@@ -228,6 +228,21 @@ if (!exists("WAR_SOURCE", inherits = FALSE)) WAR_SOURCE <- "br"
 war_source_label <- function() if (identical(WAR_SOURCE, "fg")) "FanGraphs" else "Baseball Reference"
 war_source_suffix <- function() if (identical(WAR_SOURCE, "fg")) "_fg" else ""
 
+# Primary position per player: the fielding position with the most career games.
+# The Fielding table has no DH rows, so a player who never took the field anywhere
+# has no position: he is left off the team breakdowns and would read "(NA)" on the
+# grid. To date that is 15 players with a handful of games each (-1.5 WAR combined);
+# validate_war_data() stops the build if one with real playing time ever appears.
+primary_position_table <- function() {
+  ref_table("Fielding") %>%
+    group_by(playerID, POS) %>%
+    summarise(games = sum(G), .groups = "drop") %>%
+    group_by(playerID) %>%
+    slice_max(order_by = games, n = 1, with_ties = FALSE) %>%
+    ungroup() %>%
+    select(playerID, primary_pos = POS)
+}
+
 load_war_data <- function(refresh = FALSE, source = c("br", "fg")) {
   source <- match.arg(source)
   WAR_SOURCE <<- source
@@ -244,16 +259,8 @@ load_war_data <- function(refresh = FALSE, source = c("br", "fg")) {
   # Lahman tables, extended with MLB Stats API data for seasons Lahman lacks.
   REF_TABLES <<- load_reference_tables(WAR_bat, WAR_pitch, refresh = refresh)
 
-  # Get primary position for each player (most career games at a position)
-  primary_position <- ref_table("Fielding") %>%
-    group_by(playerID, POS) %>%
-    summarise(games = sum(G), .groups = "drop") %>%
-    group_by(playerID) %>%
-    slice_max(order_by = games, n = 1, with_ties = FALSE) %>%
-    select(playerID, primary_pos = POS)
-
   WAR_bat <- WAR_bat %>%
-    left_join(primary_position, by = c("player_ID" = "playerID"))
+    left_join(primary_position_table(), by = c("player_ID" = "playerID"))
 
   message(sprintf("Data loaded: seasons %d-%d.", min(WAR_bat$year_ID), max(WAR_bat$year_ID)))
 
@@ -608,14 +615,6 @@ export_plot_data <- function(plot, filename) {
 }
 
 # =============================================================================
-# CONFIGURATION
-# =============================================================================
-
-ERAS <- c(1901, 1961, 1969, 1977, 1993, 1998)
-POSITIONS <- c("All", "C", "1B", "2B", "SS", "3B", "OF")
-PLAYER_TYPES <- c("batters", "pitchers", "combined")
-
-# =============================================================================
 # AWARD DATA (loaded once, reused by all views)
 # =============================================================================
 
@@ -691,11 +690,18 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
   # SP: 15 GS — roughly one start every 10 days
   # RP: 30 games
   # Scaled to the season's schedule, so 1981, 1994-95 and the 60-game 2020
-  # season keep sensible pools instead of emptying out.
+  # season keep sensible pools instead of emptying out. Lahman's team table gives
+  # the schedule for the seasons it covers; for a newer season (possibly shortened,
+  # or still being played) it is the most games any club has started a pitcher in,
+  # which is that club's games played.
   schedule <- Lahman::Teams %>% group_by(yearID) %>% summarise(sched_G = max(G, na.rm = TRUE), .groups = "drop")
+  played <- ref_table("Pitching") %>%
+    group_by(yearID, teamID) %>% summarise(team_GS = sum(GS, na.rm = TRUE), .groups = "drop") %>%
+    group_by(yearID) %>% summarise(played_G = max(team_GS), .groups = "drop")
   pos_games <- pos_games %>%
     left_join(schedule, by = "yearID") %>%
-    mutate(scale = coalesce(sched_G, 162) / 162)
+    left_join(played, by = "yearID") %>%
+    mutate(scale = coalesce(sched_G, played_G, 162) / 162)
   qualified <- pos_games %>%
     filter(
       (position %in% c("C", "1B", "2B", "SS", "3B", "OF") & games >= 60 * scale) |
@@ -705,18 +711,32 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
     )
 
   # --- Step 4: Join WAR values ---
-  all_war <- bind_rows(
+  # Each pool holds the WAR its panel plots. A position player's line is his WAR
+  # from the batting feed (hitting, running, fielding), so a two-way player's
+  # pitching WAR stays out of his batting position's pool: Ohtani's seasons would
+  # otherwise add up to six wins of pitching to a DH pool of a dozen or two players.
+  # A pitcher's line carries both feeds (his hitting counts toward his total), and
+  # so does his pool.
+  total_war <- bind_rows(
     war_batting  %>% select(year_ID, player_ID, WAR),
     war_pitching %>% select(year_ID, player_ID, WAR)
   ) %>%
     mutate(WAR = as.numeric(WAR)) %>%
     filter(!is.na(WAR)) %>%
     group_by(player_ID, year_ID) %>%
-    summarise(WAR = sum(WAR, na.rm = TRUE), .groups = "drop")
+    summarise(total_WAR = sum(WAR, na.rm = TRUE), .groups = "drop")
+  bat_war <- war_batting %>%
+    mutate(WAR = as.numeric(WAR)) %>%
+    filter(!is.na(WAR)) %>%
+    group_by(player_ID, year_ID) %>%
+    summarise(bat_WAR = sum(WAR), .groups = "drop")
+  all_war <- left_join(total_war, bat_war, by = c("player_ID", "year_ID"))
 
   league_war <- qualified %>%
     inner_join(all_war,
-               by = c("playerID" = "player_ID", "yearID" = "year_ID"))
+               by = c("playerID" = "player_ID", "yearID" = "year_ID")) %>%
+    mutate(WAR = if_else(position %in% c("SP", "RP"), total_WAR, bat_WAR)) %>%
+    filter(!is.na(WAR))
 
   # --- Step 5: Compute raw position-year stats ---
   pos_year_raw <- league_war %>%

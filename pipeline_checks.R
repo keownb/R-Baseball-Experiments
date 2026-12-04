@@ -107,7 +107,7 @@ validate_war_data <- function(war_data, src = WAR_SOURCE, stop_on_failure = TRUE
   no_pos <- bat %>% filter(year_ID == max_year, is.na(primary_pos), !is.na(WAR)) %>%
     group_by(player_ID, name_common) %>% summarise(WAR = sum(WAR), .groups = "drop") %>% filter(abs(WAR) >= 0.5)
   rep <- check(rep, nrow(no_pos) == 0,
-               sprintf("%d batters with no primary position in %d (|WAR| >= 0.5): %s", max_year, nrow(no_pos),
+               sprintf("%d batters with no primary position in %d (|WAR| >= 0.5): %s", nrow(no_pos), max_year,
                        paste(head(no_pos$name_common, 5), collapse = ", ")))
   # ...and across history: a position player with a real career has a position
   no_pos_all <- bat %>% filter(year_ID >= 1901, is.na(primary_pos), !is.na(WAR)) %>%
@@ -138,38 +138,92 @@ validate_war_data <- function(war_data, src = WAR_SOURCE, stop_on_failure = TRUE
   aw <- ref_table("AwardsPlayers") %>% filter(yearID == max_year, awardID %in% c("Most Valuable Player", "Cy Young Award"))
   rep <- check(rep, nrow(aw) >= 4, sprintf("%d MVP + Cy Young awards present (%d rows)", max_year, nrow(aw)),
                warn_only = !after(max_year, AWARDS_DONE_MD, today))
-  as_n <- ref_table("AllstarFull") %>% filter(yearID == max_year) %>% nrow()
+  as_rows <- ref_table("AllstarFull") %>% filter(yearID == max_year)
+  as_n <- nrow(as_rows)
   rep <- check(rep, as_n >= 50, sprintf("%d All-Star selections present (%d)", max_year, as_n),
                warn_only = !after(max_year, ALLSTAR_DONE_MD, today))
+  # An All-Star row without its club would put the marker on every club the player
+  # appeared for that season (the plots keep it on the club he represented)
+  as_noclub <- if (as_n > 0) sum(is.na(lahman_franchise(as_rows$teamID, as_rows$yearID))) else 0L
+  rep <- check(rep, as_noclub == 0, sprintf("every %d All-Star row names the club represented (%d without)", max_year, as_noclub))
 
-  # Duplicate rows in the feeds would double-count WAR
-  dup_b <- bat %>% count(player_ID, year_ID, team_ID, stint_ID) %>% filter(n > 1) %>% nrow()
-  dup_p <- pit %>% count(player_ID, year_ID, team_ID, stint_ID) %>% filter(n > 1) %>% nrow()
-  rep <- check(rep, dup_b == 0 && dup_p == 0, sprintf("no duplicate player-season-stint rows (%d bat, %d pitch)", dup_b, dup_p))
+  # Duplicate rows in the feeds would double-count WAR. Baseball-Reference numbers a
+  # player's stints, so a repeated stint is a duplicate. FanGraphs has no stints (the
+  # loader numbers the rows itself, so the same test could never fail there): the test
+  # is one row per player, season and club on every franchise, and no row repeated
+  # outright anywhere.
+  if (identical(src, "fg")) {
+    per_club <- function(d) d %>% filter(!is.na(franchise_map(team_ID, year_ID))) %>% count(player_ID, year_ID, team_ID) %>% filter(n > 1) %>% nrow()
+    repeated <- function(d) sum(duplicated(d %>% select(fg_id, year_ID, fg_team, WAR, G, any_of(c("PA", "GS")))))
+    dup_b <- per_club(bat) + repeated(bat); dup_p <- per_club(pit) + repeated(pit)
+    rep <- check(rep, dup_b == 0 && dup_p == 0,
+                 sprintf("one FanGraphs row per player, season and club on every franchise, none repeated (%d bat, %d pitch)", dup_b, dup_p))
+  } else {
+    dup_b <- bat %>% count(player_ID, year_ID, team_ID, stint_ID) %>% filter(n > 1) %>% nrow()
+    dup_p <- pit %>% count(player_ID, year_ID, team_ID, stint_ID) %>% filter(n > 1) %>% nrow()
+    rep <- check(rep, dup_b == 0 && dup_p == 0, sprintf("no duplicate player-season-stint rows (%d bat, %d pitch)", dup_b, dup_p))
+  }
 
   # FanGraphs-specific: season totals are normalized to ~1000 WAR league-wide
   if (identical(src, "fg")) {
+    # A season still being played is short of every full-season total, and the two sources
+    # are rarely pulled on the same day: it is left to the completeness check below, which
+    # only warns until the season is over.
+    in_progress <- if (after(max_year, POSTSEASON_END_MD, today)) integer(0) else max_year
     tot <- bind_rows(bat %>% select(year_ID, WAR), pit %>% select(year_ID, WAR)) %>%
-      filter(year_ID >= 1998, year_ID <= max_year, !(year_ID %in% c(2020))) %>%  # 2020: 60 games
+      filter(year_ID >= 1998, year_ID <= max_year, !(year_ID %in% c(2020, in_progress))) %>%  # 2020: 60 games
       group_by(year_ID) %>% summarise(WAR = sum(WAR, na.rm = TRUE), .groups = "drop")
     off <- tot %>% filter(WAR < 900 | WAR > 1100)
     rep <- check(rep, nrow(off) == 0, sprintf("FanGraphs season totals within 900-1100 WAR for 1998+ (off: %s)",
                  if (nrow(off)) paste(sprintf("%d=%.0f", off$year_ID, off$WAR), collapse = " ") else "none"))
-    # Both sources must agree on which franchise-seasons exist from 1901 on
-    br <- bind_rows(
-      readr::read_csv(br_feed_path("bat"), show_col_types = FALSE, col_select = c(year_ID, team_ID)),
-      readr::read_csv(br_feed_path("pitch"), show_col_types = FALSE, col_select = c(year_ID, team_ID))) %>%
-      filter(year_ID >= 1901) %>% mutate(franchise = franchise_map(team_ID, year_ID)) %>% filter(!is.na(franchise)) %>% distinct(franchise, year_ID)
-    fgy <- bind_rows(bat %>% select(year_ID, team_ID), pit %>% select(year_ID, team_ID)) %>%
-      filter(year_ID >= 1901) %>% mutate(franchise = franchise_map(team_ID, year_ID)) %>% filter(!is.na(franchise)) %>% distinct(franchise, year_ID)
+    # Both sources must agree on which franchise-seasons exist (every season, not only 1901+)
+    br_bat <- readr::read_csv(br_feed_path("bat"), show_col_types = FALSE, col_select = c(year_ID, team_ID, PA))
+    br_pit <- readr::read_csv(br_feed_path("pitch"), show_col_types = FALSE, col_select = c(year_ID, team_ID, GS))
+    on_franchise <- function(d) d %>% mutate(franchise = franchise_map(team_ID, year_ID)) %>% filter(!is.na(franchise))
+    br <- bind_rows(br_bat %>% select(year_ID, team_ID), br_pit %>% select(year_ID, team_ID)) %>% on_franchise() %>% distinct(franchise, year_ID)
+    fgy <- bind_rows(bat %>% select(year_ID, team_ID), pit %>% select(year_ID, team_ID)) %>% on_franchise() %>% distinct(franchise, year_ID)
     only_br <- anti_join(br, fgy, by = c("franchise", "year_ID")); only_fg <- anti_join(fgy, br, by = c("franchise", "year_ID"))
     rep <- check(rep, nrow(only_br) == 0 && nrow(only_fg) == 0,
-                 sprintf("FanGraphs and Baseball-Reference agree on franchise-seasons 1901+ (BR-only %d, FG-only %d: %s)", nrow(only_br), nrow(only_fg),
+                 sprintf("FanGraphs and Baseball-Reference agree on the %d franchise-seasons (BR-only %d, FG-only %d: %s)", nrow(br), nrow(only_br), nrow(only_fg),
                          paste(head(c(sprintf("%s %d", only_br$franchise, only_br$year_ID), sprintf("%s %d", only_fg$franchise, only_fg$year_ID)), 6), collapse = ",")))
+    # ...and on how much baseball each franchise-season holds. Plate appearances within 6%
+    # (the sources count a few 1890s seasons differently, by up to 4.5%): a second club filed
+    # under the same FanGraphs code doubles the total, which is how the 1884-86 St. Louis
+    # Maroons were found inside the Cardinals' FanGraphs charts.
+    num <- function(x) suppressWarnings(as.numeric(x))
+    pa <- inner_join(
+      br_bat %>% on_franchise() %>% group_by(franchise, year_ID) %>% summarise(br = sum(num(PA), na.rm = TRUE), .groups = "drop"),
+      bat %>% on_franchise() %>% group_by(franchise, year_ID) %>% summarise(fg = sum(num(PA), na.rm = TRUE), .groups = "drop"),
+      by = c("franchise", "year_ID")) %>% mutate(ratio = fg / br)
+    off_pa <- pa %>% filter(!(year_ID %in% in_progress), is.na(ratio) | abs(ratio - 1) > 0.06)
+    rep <- check(rep, nrow(pa) == nrow(br) && nrow(off_pa) == 0,
+                 sprintf("FanGraphs and Baseball-Reference plate appearances agree within 6%% for all %d franchise-seasons (off %d: %s)", nrow(pa), nrow(off_pa),
+                         paste(head(sprintf("%s %d x%.2f", off_pa$franchise, off_pa$year_ID, off_pa$ratio), 6), collapse = ", ")))
+    # The FanGraphs files are pulled by hand (browser session), so nothing refreshes them.
+    # A pull made before the season ended shows up as fewer plate appearances or starts than
+    # Baseball-Reference has for the latest season: a failure once the season is over, a
+    # warning while it is being played (the two pulls are rarely from the same day).
+    gs <- inner_join(
+      br_pit %>% on_franchise() %>% filter(year_ID == max_year) %>% group_by(franchise) %>% summarise(br = sum(num(GS), na.rm = TRUE), .groups = "drop"),
+      pit %>% on_franchise() %>% filter(year_ID == max_year) %>% group_by(franchise) %>% summarise(fg = sum(num(GS), na.rm = TRUE), .groups = "drop"),
+      by = "franchise") %>% mutate(ratio = fg / br)
+    behind <- bind_rows(pa %>% filter(year_ID == max_year) %>% select(franchise, ratio), gs %>% select(franchise, ratio)) %>%
+      filter(is.na(ratio) | abs(ratio - 1) > 0.01)
+    rep <- check(rep, nrow(gs) == 30 && nrow(behind) == 0,
+                 sprintf("FanGraphs %d is as complete as Baseball-Reference: plate appearances and starts within 1%% for every club (%d off: %s)",
+                         max_year, nrow(behind), paste(head(sprintf("%s x%.3f", behind$franchise, behind$ratio), 6), collapse = ", ")),
+                 warn_only = !after(max_year, POSTSEASON_END_MD, today))
     files <- list.files(FG_DIR, pattern = "^(bat|pit)_\\d{4}\\.json$")
     yrs <- 1901:max_year
     missing <- c(setdiff(sprintf("bat_%d.json", yrs), files), setdiff(sprintf("pit_%d.json", yrs), files))
     rep <- check(rep, length(missing) == 0, sprintf("FanGraphs files present for every season 1901-%d (missing %d)", max_year, length(missing)))
+    # Each file holds as many rows as FanGraphs said the season has (a paged pull cut short does not)
+    fc <- war_data$fg_files
+    if (!is.null(fc)) {
+      short <- fc %>% filter(is.na(total) | rows != total)
+      rep <- check(rep, nrow(short) == 0, sprintf("all %d FanGraphs files hold every row FanGraphs reported (%d short: %s)", nrow(fc), nrow(short),
+                   paste(head(basename(short$file), 5), collapse = ", ")))
+    }
   }
 
   finish_report(rep, sprintf("data checks (%s)", src), stop_on_failure)
@@ -307,7 +361,8 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       if (grepl("_postseason|_all", basename(f)) && !grepl(">Postseason<", svg, fixed = TRUE)) problems <- c(problems, "no postseason legend")
       if (grepl("_awards|_all", basename(f)) && !grepl(">Awards<", svg, fixed = TRUE)) problems <- c(problems, "no awards legend")
       if (grepl("^plots", basename(dirname(f)))) {
-        strips <- regmatches(svg, gregexpr("font-weight: bold;fill: #[0-9A-Fa-f]{6}; font-family: \"Arial\";' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>[A-Z]{3}</text>", svg, perl = TRUE))[[1]]
+        # facet strips: bold, team-coloured, a three-letter code (whatever font the device used)
+        strips <- regmatches(svg, gregexpr("font-weight: bold;fill: #[0-9A-Fa-f]{6}; font-family: [^;']+;' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>[A-Z]{3}</text>", svg, perl = TRUE))[[1]]
         if (length(unique(sub(".*>([A-Z]{3})</text>$", "\\1", strips))) != 30) problems <- c(problems, "not 30 facets")
       }
       if (length(problems)) sprintf("%s (%s)", basename(f), paste(problems, collapse = ", ")) else NULL

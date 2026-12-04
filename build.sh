@@ -91,30 +91,51 @@ perl -pi -e "s/\?v=\d+/?v=$STAMP/g" docs/war_explorer.html docs/team_breakdown.h
   suppressPackageStartupMessages(source("pipeline_jobs.R"))
   args <- commandArgs(TRUE); stamp <- args[1]; srcs <- strsplit(args[2], " ")[[1]]
   m <- lapply(srcs, function(s) jsonlite::fromJSON(manifest_path("grid", s, "docs"), simplifyVector = FALSE))
+  fg <- if ("fg" %in% srcs) m[[match("fg", srcs)]]$fg_feed_date else NULL   # hand-pulled: when the latest season was fetched
   b <- list(build = stamp, built_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), sources = srcs,
             data_max_year = m[[1]]$data_max_year, lahman_version = m[[1]]$lahman_version,
-            br_feed_mtime = m[[1]]$br_feed_mtime, r_version = m[[1]]$r_version,
+            br_feed_mtime = m[[1]]$br_feed_mtime, fg_feed_date = fg, r_version = m[[1]]$r_version,
             files = sum(vapply(srcs, function(s) length(expected_files(s, "docs")), numeric(1))))
+  b <- b[!vapply(b, is.null, logical(1))]
   jsonlite::write_json(b, "docs/build.json", auto_unbox = TRUE, pretty = TRUE)' "$STAMP" "$SOURCES"
 cat docs/build.json | tee -a "$LOG/build.log"
 
 # 7. Deploy and verify the live site serves exactly what is in docs/
 if [ "$DEPLOY" = 1 ]; then
+  # What the live check will compare, chosen before anything is deployed: the pages, and
+  # for every source in this build two fixed charts plus three picked at random (so a
+  # FanGraphs-only build is checked against FanGraphs files, and repeated deploys sample
+  # different charts). HTML is served extensionless (/war_explorer); assets by exact path.
+  files="war_explorer.html team_breakdown.html index.html about.html changelog.html"
+  for s in $SOURCES; do
+    sfx=""; [ "$s" = fg ] && sfx="_fg"
+    files="$files plots$sfx/all_1901_postseason.svg team_breakdowns$sfx/MIL_linear_const_postseason.svg"
+    files="$files $(cd docs && ls "plots$sfx"/*.svg "team_breakdowns$sfx"/*.svg | awk 'BEGIN { srand() } { print rand() "\t" $0 }' | sort -n | awk 'NR <= 3' | cut -f2 | tr '\n' ' ')"
+  done
   log "step 7/7  deploying"
   npx wrangler deploy 2>&1 | tee "$LOG/deploy.log"
   SITE=${SITE:-https://baseball.bricekeown.net}
   log "verifying live site"
-  live=$(curl -fsS "$SITE/build.json?nocache=$STAMP" | "$RSCRIPT" -e 'cat(jsonlite::fromJSON(file("stdin"))$build)')
-  [ "$live" = "$STAMP" ] || { log "LIVE CHECK FAILED: build.json says $live, expected $STAMP"; exit 1; }
-  # HTML is served extensionless (/war_explorer); assets by exact path
-  for f in war_explorer.html team_breakdown.html index.html plots/all_1901_postseason.svg team_breakdowns/MIL_linear_const_postseason.svg; do
-    [ -f "docs/$f" ] || continue
-    url="$SITE/${f%.html}"; [ "$f" = index.html ] && url="$SITE/"
-    want=$(shasum -a 256 "docs/$f" | cut -d' ' -f1)
-    got=$(curl -fsSL "$url?nocache=$STAMP" | shasum -a 256 | cut -d' ' -f1)
-    [ "$want" = "$got" ] || { log "LIVE CHECK FAILED: $f differs from docs/"; exit 1; }
+  # Edge nodes can serve the previous version for a minute after a deploy, so a
+  # mismatch is retried before it counts as a failure.
+  bad=""
+  for attempt in 1 2 3 4 5 6; do
+    bad=""
+    live=$(curl -fsS "$SITE/build.json?nocache=$STAMP-$attempt" 2>/dev/null | "$RSCRIPT" -e 'cat(tryCatch(jsonlite::fromJSON(file("stdin"))$build, error = function(e) "unreadable"))' 2>/dev/null) || live="unreachable"
+    [ "$live" = "$STAMP" ] || bad=" build.json(says:$live)"
+    for f in $files; do
+      [ -f "docs/$f" ] || { bad="$bad $f(not-in-docs)"; continue; }
+      url="$SITE/${f%.html}"; [ "$f" = index.html ] && url="$SITE/"
+      want=$(shasum -a 256 "docs/$f" | cut -d' ' -f1)
+      got=$(curl -fsSL "$url?nocache=$STAMP-$attempt" 2>/dev/null | shasum -a 256 | cut -d' ' -f1) || got="unreachable"
+      [ "$want" = "$got" ] || bad="$bad $f"
+    done
+    [ -z "$bad" ] && break
+    log "live site does not match docs/ yet (attempt $attempt of 6):$bad"
+    [ "$attempt" = 6 ] || sleep 20
   done
-  log "live site verified"
+  [ -z "$bad" ] || { log "LIVE CHECK FAILED: the live site differs from docs/ for:$bad"; exit 1; }
+  log "live site verified: build.json and $(echo $files | wc -w | tr -d ' ') files match docs/"
 else
   log "step 7/7  not deploying (pass --deploy)"
 fi

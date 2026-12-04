@@ -127,6 +127,12 @@ manifest <- list(
   data_max_year = DATA_MAX_YEAR, ref_max_years = as.list(REF_MAX_YEARS),
   br_feed_mtime = lapply(c(bat = "bat", pitch = "pitch"), function(w)
     format(file.mtime(file.path(SUPP_DIR, sprintf("br_war_daily_%s.txt", w))), "%Y-%m-%dT%H:%M:%S%z")),
+  # FanGraphs is pulled by hand: record when the latest season's files were pulled
+  # (their last commit, or their modification time if changed since; see fg_file_date())
+  fg_feed_date = if (is.null(war_data$fg_files)) NULL else lapply(c(bat = "bat", pit = "pit"), function(w) {
+    f <- war_data$fg_files %>% filter(basename(file) == sprintf("%s_%d.json", w, DATA_MAX_YEAR))
+    if (nrow(f) == 1) fg_file_date(f$file) else NA_character_
+  }),
   n_jobs = length(jobs), n_failed = length(failed), seconds = round(elapsed, 1),
   plots = results)
 jsonlite::write_json(manifest, manifest_path(KIND, SRC, ROOT), auto_unbox = TRUE, pretty = TRUE, null = "null")

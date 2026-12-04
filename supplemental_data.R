@@ -12,7 +12,7 @@
 #                 splits for G_all
 #   Fielding      games by position per team, LF/CF/RF folded into OF
 #   Pitching      G / GS per stint (from the Baseball-Reference pitching feed)
-#   AllstarFull   All-Star selections (MLB awards ALAS / NLAS)
+#   AllstarFull   All-Star selections with the club represented (MLB awards ALAS / NLAS)
 #   AwardsPlayers MVP and Cy Young (MLB awards ALMVP / NLMVP / ALCY / NLCY)
 #   SeriesPost    completed postseason series (MLB postseason schedule), with
 #                 Lahman's round codes (ALWC1, NLDS2, ALCS, WS, ...)
@@ -195,23 +195,36 @@ build_supp_pitching <- function(year, war_pitch) {
 
 # ---- Awards and All-Stars -----------------------------------------------
 
-fetch_award_recipients <- function(award_id, year, id_map) {
+fetch_award_recipients <- function(award_id, year, id_map, with_team = FALSE) {
   res <- mlb_api_get(sprintf("awards/%s/recipients?season=%d", award_id, year))
   recs <- if (is.null(res)) list() else res$awards
-  if (length(recs) == 0) return(character(0))
+  if (length(recs) == 0) return(if (with_team) data.frame(playerID = character(0), mlb_team = numeric(0)) else character(0))
   mlb_ids <- vapply(recs, function(r) as.numeric(r$player$id), numeric(1))
   ids <- unname(id_map[as.character(mlb_ids)])
   if (any(is.na(ids))) {
     message(sprintf("    %s %d: %d recipient(s) have no Baseball-Reference id and are dropped", award_id, year, sum(is.na(ids))))
   }
-  ids
+  if (!with_team) return(ids)
+  # the club the award was won with (for an All-Star: the club he represented)
+  data.frame(playerID = ids, mlb_team = vapply(recs, function(r) as.numeric(r$team$id %||% NA), numeric(1)),
+             stringsAsFactors = FALSE)
 }
 
-build_supp_allstar <- function(year, id_map) {
-  ids <- c(fetch_award_recipients("ALAS", year, id_map),
-           fetch_award_recipients("NLAS", year, id_map))
-  ids <- unique(ids[!is.na(ids)])
-  data.frame(playerID = ids, yearID = rep(year, length(ids)), stringsAsFactors = FALSE)
+# All-Star selections with the club each player represented (Lahman's AllstarFull
+# teamID). The plots use it to keep a traded player's All-Star marker on that club's
+# line only; without it the marker would show on every club he played for that year.
+# Checked against Lahman for 2025: all 81 selections carry the same club.
+build_supp_allstar <- function(year, id_map, teams) {
+  rec <- bind_rows(fetch_award_recipients("ALAS", year, id_map, with_team = TRUE),
+                   fetch_award_recipients("NLAS", year, id_map, with_team = TRUE)) %>%
+    filter(!is.na(playerID)) %>%
+    mutate(teamID = unname(setNames(teams$code, teams$id)[as.character(mlb_team)]))
+  if (any(is.na(rec$teamID))) {
+    stop(sprintf("MLB Stats API lists %d All-Star(s) of %d without a club; cannot place their markers",
+                 sum(is.na(rec$teamID)), year))
+  }
+  rec %>% distinct(playerID, teamID) %>%
+    transmute(playerID, yearID = year, teamID)
 }
 
 build_supp_awards <- function(year, id_map) {
@@ -304,9 +317,14 @@ get_supplement <- function(year, war_bat, war_pitch, refresh = FALSE) {
   paths  <- setNames(lapply(tables, .supp_cache_path, year = year), tables)
 
   if (!refresh && .supp_cache_fresh(unlist(paths), year)) {
-    message(sprintf("  Using cached %d supplement from %s/ (%s)", year, SUPP_DIR,
-                    format(min(file.mtime(unlist(paths))), "%Y-%m-%d %H:%M")))
-    return(lapply(paths, function(p) readr::read_csv(p, show_col_types = FALSE)))
+    cached <- lapply(paths, function(p) readr::read_csv(p, show_col_types = FALSE))
+    # A cache written before All-Star rows carried their club is rebuilt, not reused
+    if ("teamID" %in% names(cached$AllstarFull)) {
+      message(sprintf("  Using cached %d supplement from %s/ (%s)", year, SUPP_DIR,
+                      format(min(file.mtime(unlist(paths))), "%Y-%m-%d %H:%M")))
+      return(cached)
+    }
+    message(sprintf("  Cached %d supplement predates All-Star clubs; rebuilding it", year))
   }
 
   message(sprintf("  Fetching %d supplement from MLB Stats API (per-team splits)...", year))
@@ -319,7 +337,7 @@ get_supplement <- function(year, war_bat, war_pitch, refresh = FALSE) {
     Appearances   = build_supp_appearances(splits, games),
     Fielding      = build_supp_fielding(splits),
     Pitching      = build_supp_pitching(year, war_pitch),
-    AllstarFull   = build_supp_allstar(year, id_map),
+    AllstarFull   = build_supp_allstar(year, id_map, teams),
     AwardsPlayers = build_supp_awards(year, id_map),
     SeriesPost    = build_supp_seriespost(year, teams)
   )

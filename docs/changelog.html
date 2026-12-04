@@ -55,6 +55,35 @@
     <p class="subtitle">What changed, and when.</p>
 
     <div class="entry">
+      <h2>Second review</h2>
+      <div class="date">December 4, 2026</div>
+      <p>A second, independent review of the code and the pages. Everything below is corrected in the current renders.</p>
+      <ul>
+        <li><strong>St. Louis Maroons players on the Cardinals' FanGraphs charts.</strong> FanGraphs files both
+            St. Louis clubs of 1884–86 under one code: the American Association Browns (today's Cardinals) and
+            the Maroons, an unrelated club. The Maroons' seasons were drawn on the Cardinals' FanGraphs breakdown,
+            with Fred Dunlap and Orator Shafer highlighted as the best players of gap years. Baseball-Reference
+            keeps the two clubs apart, and its rosters now decide which rows are the Cardinals'. The build also
+            compares every franchise-season's plate appearances between the two sources, so a shared code cannot
+            slip through again.</li>
+        <li><strong>Z-score line widths at DH were too thin in 2021–23 and 2025–26.</strong> Each position's
+            comparison pool used a player's batting and pitching WAR added together, so Shohei Ohtani's two-way
+            seasons put up to six wins of pitching into a DH pool of a dozen or two hitters and inflated its spread.
+            Position-player pools now use batting WAR only, the same number the lines plot.</li>
+        <li><strong>Hovering or clicking a team on the zoomed-in grid</strong> picked the wrong team, or none. It
+            now works at every zoom level.</li>
+        <li>All-Star rows for the newest season carry the club the player represented, so a player traded in
+            mid-season cannot be marked on both clubs' lines once he ranks for both (no chart was affected yet).</li>
+        <li>Corrections on this page and on About: the note on the 1901–02 Orioles in the October 30 entry said the
+            opposite of what the charts do; chart text is not selectable (the charts are embedded as images); About
+            still described the postseason lines and two-way players as they worked before October 30, said the
+            grid classifies starters and relievers by franchise (it uses the whole career), and said a DH needs
+            more DH than fielding games with a team (the rule has always been more than a third of his games
+            there).</li>
+      </ul>
+    </div>
+
+    <div class="entry">
       <h2>Pipeline audit</h2>
       <div class="date">October 30, 2026</div>
       <p>A full review of how the charts are built, after the 2026 World Series failed to show up on the
@@ -75,8 +104,9 @@
         <li><strong>19th-century and Federal League clubs that reused a modern code</strong> were credited to
             the modern franchise (Al Spalding and Ross Barnes of the 1871–75 Red Stockings in the Red Sox top 5;
             the Baltimore Terrapins on the Orioles; Cy Young's Spiders years on Cleveland in the FanGraphs view).
-            Franchise membership now comes from Lahman's team table for every season, so the 1901–02 Baltimore
-            Orioles also follow Lahman's and Baseball-Reference's lineage into the Yankees.</li>
+            Franchise membership now comes from Lahman's team table for every season, with one exception:
+            Lahman folds the 1901–02 Baltimore Orioles into the Yankees, but Baseball-Reference (since 2014)
+            and MLB count the Yankees from 1903, and so do these charts.</li>
         <li><strong>Pre-1969 pennant winners had no postseason marker.</strong> A vertical line marks each
             season the club won at least one postseason series, styled by the biggest one it won (solid World
             Series, dashed pennant/LCS, dotted Division Series, dot-dash Wild Card). Before 1969 the pennant was
@@ -130,7 +160,8 @@
             is FIP-based; see <a href="about">About</a>.</li>
         <li>Seasons newer than the Lahman database (currently 2026) are filled from the MLB Stats API, so
             All-Star markers, postseason lines, z-score comparison pools and rookies' positions no longer stop
-            a year early. MVP and Cy Young markers for 2026 will appear after the November announcements.</li>
+            a year early. MVP and Cy Young markers for 2026 were added on December 3, after the awards were
+            announced.</li>
       </ul>
 
       <h3>Fixes</h3>
@@ -146,7 +177,7 @@
 
       <h3>Site</h3>
       <ul>
-        <li>Charts are now vector (SVG): sharp at any zoom, smaller than the old PNGs, and text is selectable.</li>
+        <li>Charts are now vector (SVG): sharp at any zoom and smaller than the old PNGs.</li>
         <li>Moved to <a href="https://baseball.bricekeown.net/">baseball.bricekeown.net</a>. The old
             GitHub Pages address redirects here.</li>
       </ul>

@@ -33,8 +33,10 @@ generate_team_position_plot <- function(
   }
   
   # Get primary DH classification PER FRANCHISE from Lahman Appearances
-  # A player is DH for this franchise only if they played more DH than
-  # field games specifically for this team (not career-wide)
+  # A player is DH for this franchise if his DH games for this team (not
+  # career-wide) exceed half his games in the field for it, i.e. more than a
+  # third of his games there were at DH. (The comment here and the About page
+  # used to say "more DH than field games", which is not what the rule does.)
   dh_players <- ref_table("Appearances") %>%
     mutate(franchise = lahman_franchise(teamID, yearID)) %>%
     filter(franchise == team_code) %>%
@@ -157,7 +159,7 @@ generate_team_position_plot <- function(
     mutate(is_best_ghost = replace_na(is_best_ghost, FALSE))
   
   # A "best ghost" line covers only consecutive seasons in which the player was
-  # the best non-top player; a single such season is drawn as a point.
+  # the best non-top player; a single such season is not drawn (see the layer below).
   ghost_runs <- team_cum %>%
     filter(is_best_ghost) %>%
     group_by(position, player_ID) %>%

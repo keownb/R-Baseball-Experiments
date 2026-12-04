@@ -35,14 +35,32 @@ fg_team_to_br <- function(fg_team, year) {
   )
 }
 
+# When a FanGraphs file was pulled, as well as can be known. The files are tracked in
+# git, so after a clone or a checkout their modification time is the checkout, not the
+# pull: a file unchanged since its last commit is dated by that commit; only a file
+# changed since (pulled here and not yet committed) is dated by its modification time.
+fg_file_date <- function(path) {
+  git <- function(...) tryCatch(suppressWarnings(system2("git", c(...), stdout = TRUE, stderr = FALSE)),
+                                error = function(e) character(0))
+  changed   <- git("status", "--porcelain", "--", shQuote(path))
+  committed <- git("log", "-1", "--format=%cI", "--", shQuote(path))
+  if (length(changed) == 0 && length(committed) == 1 && nzchar(committed)) return(committed)
+  format(file.mtime(path), "%Y-%m-%dT%H:%M:%S%z")
+}
+
+# Returns list(rows, file): the season's rows (NULL if none) and one line about the
+# file itself (rows held, rows FanGraphs reported) for the checks.
 read_fg_season <- function(path) {
   d <- jsonlite::fromJSON(path, simplifyVector = TRUE)
   rows <- d$rows
-  if (length(rows) == 0 || is.null(nrow(rows)) || nrow(rows) == 0) return(NULL)
+  n_rows <- if (is.null(nrow(rows))) 0L else nrow(rows)
+  file_info <- tibble::tibble(file = path, rows = n_rows,
+                              total = suppressWarnings(as.numeric(d$totalCount %||% NA)))
+  if (n_rows == 0) return(list(rows = NULL, file = file_info))
   for (col in c("GS", "IP", "PA", "G", "Pos", "position", "xMLBAMID", "playerid")) {
     if (!col %in% names(rows)) rows[[col]] <- NA
   }
-  tibble::tibble(
+  season <- tibble::tibble(
     year_ID   = as.integer(rows$Season),
     fg_team   = as.character(rows$TeamName),
     mlb_ID    = suppressWarnings(as.integer(rows$xMLBAMID)),
@@ -55,13 +73,18 @@ read_fg_season <- function(path) {
     # bat files carry a numeric positional share in `Pos`; the label is `position`
     fg_pos    = as.character(if (is.character(rows$position)) rows$position else if (is.character(rows$Pos)) rows$Pos else NA)
   )
+  list(rows = season, file = file_info)
 }
 
+# All seasons of one stat type; attr "fg_files" carries the per-file line from read_fg_season()
 load_fg_table <- function(stats) {
   files <- list.files(FG_DIR, pattern = sprintf("^%s_\\d{4}\\.json$", stats), full.names = TRUE)
   if (length(files) == 0) stop("No FanGraphs ", stats, " files in ", FG_DIR,
                                "; run the browser pull first (see fangraphs_data.R header).")
-  bind_rows(lapply(files, read_fg_season))
+  seasons <- lapply(files, read_fg_season)
+  out <- bind_rows(lapply(seasons, function(s) s$rows))
+  attr(out, "fg_files") <- bind_rows(lapply(seasons, function(s) s$file))
+  out
 }
 
 # Returns list(batting, pitching) shaped like load_war_data()'s output.
@@ -90,6 +113,49 @@ load_fg_war_data <- function(war_bat_br, war_pitch_br) {
     setNames(x$bbref_id, x$fg_id)
   } else c()
 
+  # FanGraphs files both St. Louis clubs of 1884-86 under "STL": the American
+  # Association Browns (today's Cardinals) and the Maroons (Union Association 1884,
+  # National League 1885-86), who belong to no current franchise. Baseball-Reference
+  # keeps them apart (STL and SLM), so its feed decides which club a FanGraphs row
+  # belongs to: the club the player appeared for that season or, if he played for
+  # both, the one whose games played match the row (his batting games for a batting
+  # row, pitching games for a pitching row, when that feed has him).
+  # validate_war_data() compares every franchise-season's plate appearances between
+  # the two sources, which is how this was found and how any other shared code
+  # would show up.
+  st_louis_clubs <- bind_rows(
+    war_bat_br   %>% transmute(player_ID, year_ID, team_ID, feed = "batter",  G = suppressWarnings(as.numeric(G))),
+    war_pitch_br %>% transmute(player_ID, year_ID, team_ID, feed = "pitcher", G = suppressWarnings(as.numeric(G)))) %>%
+    filter(year_ID %in% 1884:1886, team_ID %in% c("STL", "SLM")) %>%
+    group_by(player_ID, year_ID, team_ID, feed) %>%
+    summarise(G = sum(G, na.rm = TRUE), .groups = "drop")
+  split_st_louis <- function(d, player_type) {
+    hit <- which(d$fg_team == "STL" & d$year_ID %in% 1884:1886 & !is.na(d$player_ID))
+    if (length(hit) == 0) return(d)
+    unknown <- character(0); unclear <- character(0)
+    for (i in hit) {
+      who <- sprintf("%s %d", d$name_common[i], d$year_ID[i])
+      clubs <- st_louis_clubs[st_louis_clubs$player_ID == d$player_ID[i] & st_louis_clubs$year_ID == d$year_ID[i], ]
+      if (nrow(clubs) == 0) { unknown <- c(unknown, who); next }
+      if (any(clubs$feed == player_type)) clubs <- clubs[clubs$feed == player_type, ]
+      if (length(unique(clubs$team_ID)) == 1) { d$team_ID[i] <- clubs$team_ID[1]; next }
+      # on both clubs that season: the row's games must single out one of them
+      gap <- abs(clubs$G - d$G[i])
+      if (anyNA(gap) || sum(gap == min(gap)) != 1) { unclear <- c(unclear, who); next }
+      d$team_ID[i] <- clubs$team_ID[which.min(gap)]
+    }
+    if (length(unknown) > 0) {
+      stop("FanGraphs lists St. Louis players of 1884-86 whom Baseball-Reference has on neither St. Louis club: ",
+           paste(unknown, collapse = ", "))
+    }
+    twice <- d[hit, ] %>% count(player_ID, year_ID, team_ID) %>% filter(n > 1)
+    if (length(unclear) > 0 || nrow(twice) > 0) {
+      stop("cannot tell which St. Louis club these FanGraphs rows of 1884-86 belong to (games played do not single one out): ",
+           paste(unique(c(unclear, sprintf("%s %d", twice$player_ID, twice$year_ID))), collapse = ", "))
+    }
+    d
+  }
+
   convert <- function(d, player_type) {
     d <- d %>%
       mutate(
@@ -101,6 +167,7 @@ load_fg_war_data <- function(war_bat_br, war_pitch_br) {
       left_join(br_names, by = "player_ID") %>%
       mutate(name_common = coalesce(br_name, name_common)) %>%
       select(-br_name) %>%
+      split_st_louis(player_type) %>%
       group_by(player_ID, year_ID, team_ID) %>%
       mutate(stint_ID = row_number()) %>%
       ungroup()
@@ -115,17 +182,13 @@ load_fg_war_data <- function(war_bat_br, war_pitch_br) {
     d %>% filter(!is.na(player_ID))
   }
 
-  bat   <- convert(load_fg_table("bat"), "batter")
-  pitch <- convert(load_fg_table("pit"), "pitcher") %>% mutate(primary_pos = "P")
+  bat_raw <- load_fg_table("bat"); pit_raw <- load_fg_table("pit")
+  fg_files <- bind_rows(attr(bat_raw, "fg_files"), attr(pit_raw, "fg_files"))
+  bat   <- convert(bat_raw, "batter")
+  pitch <- convert(pit_raw, "pitcher") %>% mutate(primary_pos = "P")
 
   # Same primary-position rule as the BR path (most career games at a position)
-  primary_position <- ref_table("Fielding") %>%
-    group_by(playerID, POS) %>%
-    summarise(games = sum(G), .groups = "drop") %>%
-    group_by(playerID) %>%
-    slice_max(order_by = games, n = 1, with_ties = FALSE) %>%
-    select(playerID, primary_pos = POS)
-  bat <- bat %>% left_join(primary_position, by = c("player_ID" = "playerID"))
+  bat <- bat %>% left_join(primary_position_table(), by = c("player_ID" = "playerID"))
 
   unmapped <- bind_rows(bat, pitch) %>%
     mutate(franchise = franchise_map(team_ID, year_ID)) %>%
@@ -138,5 +201,5 @@ load_fg_war_data <- function(war_bat_br, war_pitch_br) {
 
   message(sprintf("FanGraphs data loaded: seasons %d-%d, %d batting + %d pitching rows.",
                   min(bat$year_ID), max(bat$year_ID), nrow(bat), nrow(pitch)))
-  list(batting = bat, pitching = pitch)
+  list(batting = bat, pitching = pitch, fg_files = fg_files)
 }

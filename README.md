@@ -36,7 +36,12 @@ regeneration); they are rebuilt locally and deployed.
    season, all 30 franchises are present, every post-1900 team code maps to a
    franchise, the reference tables cover the latest season, batters have
    positions, the latest postseason is complete once the World Series is over,
-   MVP/Cy Young rows exist once awards season has passed (a warning before then).
+   MVP/Cy Young rows exist once awards season has passed (a warning before then),
+   every All-Star row names its club. For FanGraphs: every file holds the rows
+   FanGraphs reported, no row is repeated, and every franchise-season's plate
+   appearances agree with Baseball-Reference's within 6% (a second club filed
+   under the same FanGraphs code doubles them); the latest season must be as
+   complete as Baseball-Reference's once the season is over.
 3. **Render** (`render.R`) into `build/stage/`, in parallel. Workers source the
    library first and receive the parent's data second, then prove they hold the
    same seasons as the parent. Every job is wrapped so one failure cannot leave a
@@ -49,8 +54,9 @@ regeneration); they are rebuilt locally and deployed.
    HTML pages can construct exists.
 5. **Install** — swap the staged directories into `docs/`.
 6. **Stamp** — bump the `?v=` cache-buster in both pages and write `docs/build.json`.
-7. **Deploy** (with `--deploy`) and confirm the live `build.json` and a few
-   files match what is on disk.
+7. **Deploy** (with `--deploy`) and confirm the live `build.json`, the pages and,
+   for each source built, two fixed charts plus three random ones match what is
+   on disk (retried for two minutes, since the edge can lag a deploy).
 
 Renders are deterministic (label placement is seeded), so unchanged data gives
 byte-identical files.
@@ -74,6 +80,10 @@ closed seasons are cached permanently in `data_cache/supp_*_{year}.csv`
   cached in `data_cache/` for 12 hours.
 - FanGraphs WAR: leaderboard JSON pulled through a browser session into
   `data_cache/fg/` (see `fangraphs_data.R`; the endpoint is behind bot protection).
+  Nothing refreshes these files automatically: `docs/build.json` records when the
+  latest season's files were last committed (`fg_feed_date`; their modification
+  time if they have changed since), and the data check fails after the season if
+  that pull is short of Baseball-Reference's totals.
 - Positions, awards, All-Stars, postseason: the `Lahman` R package, with Lahman
   player ids rewritten to Baseball-Reference ids (they differ for ~500 players).
 - Seasons newer than the installed Lahman release: MLB Stats API via

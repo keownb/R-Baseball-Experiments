@@ -170,8 +170,10 @@
         <strong>Overlay Markers:</strong> Award markers can be toggled on top of the WAR lines.
         <strong>♦ Diamonds</strong> mark MVP awards, <strong>▲ triangles</strong> mark Cy Young
         Awards, and <strong>● dots</strong> mark All-Star selections. Postseason overlays add
-        vertical lines at each year the franchise appeared in the playoffs, providing context for
-        when teams were contending.
+        a vertical line at each season the franchise won at least one postseason series, styled
+        by the biggest one it won (World Series, pennant/LCS, Division Series, Wild Card). A
+        pennant from before the LCS era (pre-1969) counts even when the World Series was lost;
+        a club that lost its first series gets no line.
       </p>
     </div>
 
@@ -230,10 +232,13 @@
         Each player is assigned a single primary position based on where they played the
         most career games. Outfield positions (LF, CF, RF) are consolidated into OF.
         Pitchers are classified as SP or RP based on whether games started exceed
-        50% of total games <em>for that franchise</em>. In team breakdowns, DH is assigned
-        per-franchise (a player must have more DH than fielding games with that specific team).
-        Two-way players like Ohtani are assigned one position — there
-        is no special handling to capture contributions at multiple positions.
+        50% of total games: <em>for that franchise</em> in the team breakdowns, over the whole
+        career in the grid. In team breakdowns, DH is assigned per-franchise (a player counts as
+        a DH for a team if more than a third of his games there, DH and fielding combined,
+        were at DH).
+        Two-way players are split by what they did: in the team breakdowns a player's batting
+        WAR goes on his position's panel (DH for Ohtani) and his pitching WAR on the SP/RP
+        panels, while the grid's All Players view adds the two together.
       </p>
       <p>
         I'm grateful to

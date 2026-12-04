@@ -100,10 +100,6 @@
       border-color: #7ec8e3;
       box-shadow: 0 0 0 3px rgba(126,200,227,0.2);
     }
-    select:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
     .checkbox-group {
       display: flex;
       align-items: center;
@@ -161,23 +157,6 @@
       font-size: 13px;
       color: #aaa;
     }
-    .overlay-legend {
-      background: #16213e;
-      border: 1px solid #1f3460;
-      border-radius: 8px;
-      padding: 8px 20px;
-      margin-bottom: 12px;
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      flex-wrap: wrap;
-      font-size: 13px;
-      color: #c0c0d0;
-    }
-    .legend-title { font-weight: 600; color: #7ec8e3; }
-    .legend-item { white-space: nowrap; }
-    .legend-symbol { font-size: 14px; }
-    .legend-sep { color: #444; }
     .image-wrapper {
       width: 100%;
       height: 70vh;
@@ -466,7 +445,7 @@
         fname += '_postseason';
       }
       const plotDir = war === 'fg' ? 'plots_fg' : 'plots';
-      plotImage.src = `${plotDir}/${fname}.svg?v=202612032113`;
+      plotImage.src = `${plotDir}/${fname}.svg?v=202612041042`;
 
       
       // Reset zoom on new image
@@ -500,16 +479,20 @@
     postseasonCheck.addEventListener('change', updatePlot);
 
     document.getElementById('share-link').addEventListener('click', () => {
-      navigator.clipboard.writeText(window.location.href).then(() => {
-        const btn = document.getElementById('share-link');
+      const btn = document.getElementById('share-link');
+      const url = window.location.href;
+      const byHand = () => window.prompt('Copy this link:', url);
+      // the clipboard API exists only on https and localhost
+      if (!navigator.clipboard) { byHand(); return; }
+      navigator.clipboard.writeText(url).then(() => {
         btn.textContent = '✓ Copied!';
         setTimeout(() => { btn.textContent = '📋 Copy Link'; }, 1500);
-      });
+      }, byHand);
     });
-    
+
     // Handle image load errors
     plotImage.addEventListener('error', function() {
-      this.alt = 'Plot not yet generated. Run generate_all_plots.R first.';
+      this.alt = 'Chart not found. Rebuild the site with ./build.sh.';
     });
 
     // --- Click-to-navigate: grid image → team breakdown ---
@@ -547,16 +530,13 @@
 
     function getGridTeam(e) {
       const GRID = getGrid();
-      const scale = panzoom.getScale();
-      const pan = panzoom.getPan();
-      // Convert page coords to image-fraction coords
-      const wrapperRect = imageWrapper.getBoundingClientRect();
-      const imgDisplayW = plotImage.offsetWidth * scale;
-      const imgDisplayH = plotImage.offsetHeight * scale;
-      const imgLeft = wrapperRect.left + pan.x;
-      const imgTop = wrapperRect.top + pan.y;
-      const fx = (e.clientX - imgLeft) / imgDisplayW;
-      const fy = (e.clientY - imgTop) / imgDisplayH;
+      // Convert page coords to image-fraction coords, from the image's box as drawn:
+      // panzoom scales around the container's centre, so the pan offset alone does
+      // not locate the image once it is zoomed
+      const rect = plotImage.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      const fx = (e.clientX - rect.left) / rect.width;
+      const fy = (e.clientY - rect.top) / rect.height;
       // Map to grid cell
       if (fx < GRID.left || fx > GRID.right || fy < GRID.top || fy > GRID.bottom) return null;
       const col = Math.floor((fx - GRID.left) / (GRID.right - GRID.left) * GRID.cols);
@@ -582,7 +562,7 @@
       if (warSelect.value === 'fg') params.set('war', 'fg');
       if (awardsCheck.checked) params.set('awards', '1');
       if (postseasonCheck.checked) params.set('postseason', '1');
-      window.location.href = `team_breakdown.html?${params.toString()}`;
+      window.location.href = `team_breakdown?${params.toString()}`;
     });
 
     imageWrapper.addEventListener('mousemove', (e) => {
