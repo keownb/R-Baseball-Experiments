@@ -6,10 +6,14 @@
 # that those filenames are a subset of what is rendered.
 #
 # Filename contracts (see README):
-#   plots{_fg}/{pos}_{era}[_zscore][_awards|_postseason|_all].svg
+#   plots{_fg}/{pos}_{era}[_zscore].svg
 #   data{_fg}/{pos}_{era}.csv
-#   team_breakdowns{_fg}/{TEAM}_{linear|log}_{const|zscore}[_awards|_postseason|_all].svg
+#   team_breakdowns{_fg}/{TEAM}_{linear|log}_{const|zscore}.svg
 #   plots{_fg}/all_1901.png, team_breakdowns{_fg}/SEA_linear_const.png  (landing cards)
+# Each SVG holds every overlay as a switchable layer (award markers, postseason
+# lines and, on the team breakdowns, the gap-year names): the pages show and hide
+# them with CSS. Until December 2026 each overlay combination was a file of its
+# own ({name}_awards.svg, _postseason.svg, _all.svg), four times as many files.
 
 PIPELINE_ERAS <- c(1901, 1961, 1969, 1977, 1993, 1998)
 
@@ -33,12 +37,9 @@ GRID_POSITIONS <- list(
 Z_POSITIONS <- c("C", "1B", "2B", "SS", "3B", "OF", "SP", "RP")
 GRID_ZSCORE <- FALSE
 
-OVERLAYS <- list(
-  list(suffix = "",            awards = FALSE, postseason = FALSE),
-  list(suffix = "_awards",     awards = TRUE,  postseason = FALSE),
-  list(suffix = "_postseason", awards = FALSE, postseason = TRUE),
-  list(suffix = "_all",        awards = TRUE,  postseason = TRUE)
-)
+# The layers a page can switch in a chart of each kind (see SWITCHABLE LAYERS in
+# franchise_war_functions.R); the validator checks every SVG has them.
+CHART_LAYERS <- list(grid = c("awards", "postseason"), breakdown = c("awards", "postseason", "names"))
 
 TEAMS <- c(
   BAL = "Baltimore Orioles", BOS = "Boston Red Sox", NYY = "New York Yankees",
@@ -74,12 +75,12 @@ grid_jobs <- function(src, root = "docs", ext = "svg") {
       bn <- sprintf("%s_%d", tolower(pos_name), era)
       widths <- list(list(n = "", vw = FALSE))
       if (GRID_ZSCORE && !is.null(pc$filter) && pc$filter %in% Z_POSITIONS) widths[[2]] <- list(n = "_zscore", vw = TRUE)
-      for (wm in widths) for (oc in OVERLAYS) {
+      for (wm in widths) {
         jobs[[length(jobs) + 1]] <- list(
-          kind = "grid", id = sprintf("%s%s%s", bn, wm$n, oc$suffix),
-          fname = file.path(dirs$plots, sprintf("%s%s%s.%s", bn, wm$n, oc$suffix, ext)),
+          kind = "grid", id = sprintf("%s%s", bn, wm$n),
+          fname = file.path(dirs$plots, sprintf("%s%s.%s", bn, wm$n, ext)),
           sn = pc$source, tl = pc$label, era = era, pf = pc$filter,
-          vw = wm$vw, sa = oc$awards, sp = oc$postseason)
+          vw = wm$vw, sa = TRUE, sp = TRUE, lm = TRUE)
       }
       jobs[[length(jobs) + 1]] <- list(
         kind = "grid_csv", id = paste0(bn, ".csv"),
@@ -87,11 +88,11 @@ grid_jobs <- function(src, root = "docs", ext = "svg") {
         sn = pc$source, tl = pc$label, era = era, pf = pc$filter)
     }
   }
-  # Raster copy of the default view for the landing-page card and og:image
+  # Raster copy of the default view (overlays off) for the landing-page card and og:image
   jobs[[length(jobs) + 1]] <- list(
     kind = "grid", id = "all_1901.png", fname = file.path(dirs$plots, "all_1901.png"),
     sn = "combined", tl = "All Players", era = 1901, pf = NULL,
-    vw = FALSE, sa = FALSE, sp = FALSE)
+    vw = FALSE, sa = FALSE, sp = FALSE, lm = FALSE)
   jobs
 }
 
@@ -99,18 +100,16 @@ breakdown_jobs <- function(src, root = "docs", ext = "svg") {
   dirs <- output_dirs(src, root)
   jobs <- list()
   for (tc in names(TEAMS)) for (sc in c("linear", "log")) for (wn in c("const", "zscore")) {
-    for (oc in OVERLAYS) {
-      jobs[[length(jobs) + 1]] <- list(
-        kind = "breakdown", id = sprintf("%s_%s_%s%s", tc, sc, wn, oc$suffix),
-        fname = file.path(dirs$breakdowns, sprintf("%s_%s_%s%s.%s", tc, sc, wn, oc$suffix, ext)),
-        tc = tc, tn = unname(TEAMS[[tc]]), il = (sc == "log"), iz = (wn == "zscore"),
-        sa = oc$awards, sp = oc$postseason)
-    }
+    jobs[[length(jobs) + 1]] <- list(
+      kind = "breakdown", id = sprintf("%s_%s_%s", tc, sc, wn),
+      fname = file.path(dirs$breakdowns, sprintf("%s_%s_%s.%s", tc, sc, wn, ext)),
+      tc = tc, tn = unname(TEAMS[[tc]]), il = (sc == "log"), iz = (wn == "zscore"),
+      sa = TRUE, sp = TRUE, lm = TRUE)
   }
   jobs[[length(jobs) + 1]] <- list(
     kind = "breakdown", id = "SEA_linear_const.png",
     fname = file.path(dirs$breakdowns, "SEA_linear_const.png"),
-    tc = "SEA", tn = unname(TEAMS[["SEA"]]), il = FALSE, iz = FALSE, sa = FALSE, sp = FALSE)
+    tc = "SEA", tn = unname(TEAMS[["SEA"]]), il = FALSE, iz = FALSE, sa = FALSE, sp = FALSE, lm = FALSE)
   jobs
 }
 

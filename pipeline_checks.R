@@ -338,9 +338,10 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       caps <- unique(unlist(lapply(m$plots, function(p) p$caption)))
       rep <- check(rep, length(caps) >= 1 && all(grepl(label, caps, fixed = TRUE)), sprintf("[%s/%s] plot captions credit %s", src, kind, label))
       if (postseason_final) {
-        # grid: every postseason overlay spans all clubs; breakdowns: only the clubs that won a series
-        # that October (a club that lost its first series draws no line under the postseason rule)
-        ps_plots <- Filter(function(p) isTRUE(p$ok) && grepl("_postseason|_all", p$id) &&
+        # every chart SVG carries the postseason layer. grid: it spans all clubs; breakdowns: only
+        # the clubs that won a series that October have a line for it (a club that lost its first
+        # series draws no line under the postseason rule)
+        ps_plots <- Filter(function(p) isTRUE(p$ok) && !grepl("\\.(png|csv)$", p$id) &&
                              (kind == "grid" || sub("_.*", "", p$id) %in% series_winners), m$plots)
         n_ok <- sum(vapply(ps_plots, function(p) !is.null(p$postseason_max_year) && p$postseason_max_year == max_year, logical(1)))
         rep <- check(rep, length(ps_plots) > 0 && n_ok == length(ps_plots),
@@ -351,15 +352,53 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       rep <- check(rep, setequal(ids, exp_ids), sprintf("[%s/%s] manifest lists exactly the expected %d jobs", src, kind, length(exp_ids)))
     }
 
-    # 3. Every rendered SVG: complete file, right caption, legends the overlay promises
+    # 3. Every rendered SVG: complete file, right caption, both overlay legends, and the
+    #    switchable layers the pages show and hide (see SWITCHABLE LAYERS), each holding
+    #    exactly as many elements as the plot drew in it (per the manifest)
     svgs <- present[grepl("\\.svg$", present)]
+    # (the manifest names each file under the root it was rendered into, build/stage; the
+    # same file is looked up here under whichever root is being checked, by folder/name)
+    in_root <- function(f) file.path(basename(dirname(f)), basename(f))
+    layers_of <- list(); name_problems <- list()
+    for (kind in c("grid", "breakdowns")) {
+      mp <- manifest_path(kind, src, root)
+      if (file.exists(mp)) for (p in jsonlite::fromJSON(mp, simplifyVector = FALSE)$plots) {
+        if (!is.null(p$layers)) layers_of[[in_root(p$file)]] <- p$layers
+        if (!is.null(p$names_cut)) name_problems[[p$id]] <- c(cut = p$names_cut, on_labels = p$names_on_labels)
+      }
+    }
+    # what a layer's groups count (the number the manifest holds) and what they may contain at all
+    layer_elements <- c(awards = "<circle |<polygon ", postseason = "<line ", names = "<text ")
+    layer_allowed  <- c(awards = "^<(circle|polygon) ", postseason = "^<line ", names = "^<(polygon|text) ")
     scan_one <- function(f) {
       svg <- readChar(f, file.info(f)$size, useBytes = TRUE)
       problems <- character(0)
       if (!grepl("</svg>\\s*$", svg)) problems <- c(problems, "truncated")
+      # every group that opens is closed again, in order (a lost </g> would leave the file unreadable)
+      g_tags <- regmatches(svg, gregexpr("<g[ >]|</g>", svg))[[1]]
+      depth <- cumsum(ifelse(g_tags == "</g>", -1L, 1L))
+      if (length(depth) == 0 || any(depth < 0) || depth[length(depth)] != 0) problems <- c(problems, "unbalanced groups")
+      # panels: the clip rectangles that are panel-sized (not the page, not a strip)
+      cm <- regmatches(svg, gregexpr("<clipPath id='[^']+'>\\s*<rect x='[-0-9.]+' y='[-0-9.]+' width='[0-9.]+' height='[0-9.]+' />", svg))[[1]]
+      ch <- as.numeric(sub(".* height='([0-9.]+)'.*", "\\1", cm)); cw <- as.numeric(sub(".* width='([0-9.]+)'.*", "\\1", cm))
+      n_panels <- length(unique(cm[ch > 100 & ch < 400 & cw > 100]))
       if (!grepl(paste0(">Source: ", label, " WAR"), svg, fixed = TRUE)) problems <- c(problems, "caption")
-      if (grepl("_postseason|_all", basename(f)) && !grepl(">Postseason<", svg, fixed = TRUE)) problems <- c(problems, "no postseason legend")
-      if (grepl("_awards|_all", basename(f)) && !grepl(">Awards<", svg, fixed = TRUE)) problems <- c(problems, "no awards legend")
+      if (!grepl(">Postseason<", svg, fixed = TRUE)) problems <- c(problems, "no postseason legend")
+      if (!grepl(">Awards<", svg, fixed = TRUE)) problems <- c(problems, "no awards legend")
+      if (grepl("#FE01[A-C][01]", svg)) problems <- c(problems, "layer marks left in the file")
+      drew <- layers_of[[in_root(f)]]
+      for (ly in CHART_LAYERS[[if (grepl("^plots", basename(dirname(f)))) "grid" else "breakdown"]]) {
+        blocks <- regmatches(svg, gregexpr(sprintf("(?s)<g class='lyr-%s'>.*?</g>", ly), svg, perl = TRUE))[[1]]
+        n <- sum(lengths(regmatches(blocks, gregexpr(layer_elements[[ly]], blocks))))
+        # everything inside the groups, line by line, must be a kind of element that layer draws:
+        # a group that had swallowed part of another layer would take it along when switched off
+        inner <- unlist(strsplit(blocks, "\n", fixed = TRUE)); inner <- inner[!grepl("^<g class='lyr-|^</g>$", inner) & nzchar(inner)]
+        if (length(blocks) == 0) problems <- c(problems, sprintf("no %s layer", ly))
+        else if (length(blocks) != n_panels) problems <- c(problems, sprintf("%d %s groups for %d panels", length(blocks), ly, n_panels))
+        else if (any(!grepl(layer_allowed[[ly]], inner))) problems <- c(problems, sprintf("%s layer holds something else: %s", ly, substr(inner[!grepl(layer_allowed[[ly]], inner)][1], 1, 40)))
+        else if (is.null(drew[[ly]])) problems <- c(problems, sprintf("no %s count in the manifest", ly))
+        else if (n != drew[[ly]]) problems <- c(problems, sprintf("%s layer holds %d elements, the plot drew %d", ly, n, drew[[ly]]))
+      }
       if (grepl("^plots", basename(dirname(f)))) {
         # facet strips: bold, team-coloured, a three-letter code (whatever font the device used)
         strips <- regmatches(svg, gregexpr("font-weight: bold;fill: #[0-9A-Fa-f]{6}; font-family: [^;']+;' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>[A-Z]{3}</text>", svg, perl = TRUE))[[1]]
@@ -368,11 +407,20 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       if (length(problems)) sprintf("%s (%s)", basename(f), paste(problems, collapse = ", ")) else NULL
     }
     bad <- unlist(parallel::mclapply(svgs, scan_one, mc.cores = max(1, parallel::detectCores() - 2)))
-    rep <- check(rep, length(bad) == 0, sprintf("[%s] %d SVGs complete with %s captions and expected legends (%d bad: %s)",
+    rep <- check(rep, length(bad) == 0, sprintf("[%s] %d SVGs complete and balanced, with %s captions, both legends and their switchable layers (%d bad: %s)",
                  src, length(svgs), label, length(bad), paste(head(bad, 4), collapse = "; ")))
+    # gap-year names, as counted in the finished team charts by render.R: none may be cut off by
+    # its panel; one that still touches a top player's label is reported, not refused
+    if (length(name_problems) > 0) {
+      np <- do.call(rbind, name_problems)
+      cut <- rownames(np)[np[, "cut"] > 0]; on <- rownames(np)[np[, "on_labels"] > 0]
+      rep <- check(rep, length(cut) == 0, sprintf("[%s] no gap-year name is cut off by its panel (%d charts: %s)", src, length(cut), paste(head(cut, 5), collapse = ", ")))
+      rep <- check(rep, length(on) == 0, sprintf("[%s] no gap-year name touches a top player's label (%d names on %d charts: %s)", src,
+                   sum(np[, "on_labels"]), length(on), paste(head(on, 6), collapse = ", ")), warn_only = TRUE)
+    } else rep <- .add(rep, "fail", sprintf("[%s] the manifest holds no gap-year name counts", src))
     if (postseason_final && length(ws_winner) == 1) {
       # World Series winner: solid vertical line at max_year in its breakdown and in the all_1901 grid facet
-      f <- file.path(dirs$breakdowns, sprintf("%s_linear_const_postseason.%s", ws_winner, PLOT_EXT))
+      f <- file.path(dirs$breakdowns, sprintf("%s_linear_const.%s", ws_winner, PLOT_EXT))
       if (file.exists(f)) {
         svg <- readChar(f, file.info(f)$size, useBytes = TRUE)
         hits <- tryCatch(svg_vlines_at_year(svg, max_year), error = function(e) { rep <<- .add(rep, "fail", paste("svg parse:", conditionMessage(e))); NULL })
@@ -380,19 +428,19 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
                      sprintf("[%s] %s breakdown shows a solid %d World Series line (%d vlines found)", src, ws_winner, max_year, if (is.null(hits)) 0 else nrow(hits)))
         rep <- check(rep, grepl("World Series", svg, fixed = TRUE), sprintf("[%s] %s breakdown legend lists World Series", src, ws_winner))
       }
-      g <- file.path(dirs$plots, sprintf("all_1901_postseason.%s", PLOT_EXT))
+      g <- file.path(dirs$plots, sprintf("all_1901.%s", PLOT_EXT))
       if (file.exists(g)) {
         svg <- readChar(g, file.info(g)$size, useBytes = TRUE)
         hits <- tryCatch(svg_vlines_at_year(svg, max_year, strip = ws_winner), error = function(e) { rep <<- .add(rep, "fail", paste("svg parse:", conditionMessage(e))); NULL })
         rep <- check(rep, !is.null(hits) && nrow(hits) >= 1 && any(!hits$dashed),
-                     sprintf("[%s] all_1901_postseason facet %s shows a solid %d line", src, ws_winner, max_year))
+                     sprintf("[%s] all_1901 facet %s shows a solid %d line", src, ws_winner, max_year))
         # every franchise that won a series this postseason has a line in its facet
         miss <- character(0)
         for (fc in series_winners) {
           h <- tryCatch(svg_vlines_at_year(svg, max_year, strip = fc), error = function(e) NULL)
           if (is.null(h) || nrow(h) == 0) miss <- c(miss, fc)
         }
-        rep <- check(rep, length(miss) == 0, sprintf("[%s] all_1901_postseason marks %d for every series winner (missing: %s)", src, max_year,
+        rep <- check(rep, length(miss) == 0, sprintf("[%s] all_1901 marks %d for every series winner (missing: %s)", src, max_year,
                      if (length(miss)) paste(miss, collapse = ",") else "none"))
       }
     }
@@ -421,17 +469,26 @@ validate_html_contract <- function(root = "docs", rep = new_report(), html_dir =
     m <- gregexpr("<option value=\"([^\"]*)\"", block, perl = TRUE)
     sub("<option value=\"([^\"]*)\"", "\\1", regmatches(block, m)[[1]])
   }
-  suffixes <- c("", "_awards", "_postseason", "_all")
   ex <- readChar(file.path(html_dir, "war_explorer.html"), 1e7, useBytes = TRUE)
   tb <- readChar(file.path(html_dir, "team_breakdown.html"), 1e7, useBytes = TRUE)
   want <- character(0)
-  for (src in opt_values(ex, "war-source")) for (pos in opt_values(ex, "position")) for (era in opt_values(ex, "era")) for (s in suffixes)
-    want <- c(want, file.path(output_dirs(src, root)$plots, sprintf("%s_%s%s.%s", pos, era, s, PLOT_EXT)))
-  for (src in opt_values(tb, "war-source")) for (tm in opt_values(tb, "team")) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width")) for (s in suffixes)
-    want <- c(want, file.path(output_dirs(src, root)$breakdowns, sprintf("%s_%s_%s%s.%s", tm, sc, w, s, PLOT_EXT)))
+  for (src in opt_values(ex, "war-source")) for (pos in opt_values(ex, "position")) for (era in opt_values(ex, "era"))
+    want <- c(want, file.path(output_dirs(src, root)$plots, sprintf("%s_%s.%s", pos, era, PLOT_EXT)))
+  for (src in opt_values(tb, "war-source")) for (tm in opt_values(tb, "team")) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width"))
+    want <- c(want, file.path(output_dirs(src, root)$breakdowns, sprintf("%s_%s_%s.%s", tm, sc, w, PLOT_EXT)))
   missing <- want[!file.exists(want)]
-  check(rep, length(want) > 500 && length(missing) == 0,
+  rep <- check(rep, length(want) > 300 && length(missing) == 0,
         sprintf("HTML controls reference %d files, all rendered (missing %d: %s)", length(want), length(missing), paste(head(basename(missing), 5), collapse = ", ")))
+  # ...and the pages themselves: they build the file names the renderer writes, and have a
+  # CSS rule for every layer their charts carry (a misspelt class would switch nothing)
+  page_ok <- function(html, template, layers) {
+    grepl(template, html, fixed = TRUE) &&
+      all(vapply(layers, function(ly) grepl(sprintf(".hide-%s .lyr-%s", ly, ly), html, fixed = TRUE) &&
+                                       grepl(sprintf("'hide-%s'", ly), html, fixed = TRUE), logical(1))) &&
+      !grepl("_awards|_postseason'|_all'", html)
+  }
+  rep <- check(rep, page_ok(ex, "${position}_${era}.svg", CHART_LAYERS$grid), "war_explorer.html asks for {pos}_{era}.svg and switches every grid layer")
+  check(rep, page_ok(tb, "${team}_${scale}_${width}.svg", CHART_LAYERS$breakdown), "team_breakdown.html asks for {TEAM}_{scale}_{width}.svg and switches every breakdown layer")
 }
 
 # ---- CLI ----------------------------------------------------------------------------

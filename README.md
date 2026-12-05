@@ -6,12 +6,12 @@ Cumulative WAR by franchise, rendered as static SVG charts and served from
 
 ## How the site works
 
-Two interactive pages swap between pre-rendered SVGs by filename:
+Two interactive pages show pre-rendered SVGs, chosen by filename:
 
-- `docs/plots/{pos}_{era}[_awards|_postseason|_all].svg` — the 30-team grid explorer
+- `docs/plots/{pos}_{era}.svg` — the 30-team grid explorer
   (`war_explorer.html`); `pos` is `all`, `batters`, `pitchers`, `c`, `1b`, `2b`, `ss`,
   `3b`, `of`, `sp`, `rp`; `era` is 1901, 1961, 1969, 1977, 1993 or 1998
-- `docs/team_breakdowns/{TEAM}_{linear|log}_{const|zscore}[_awards|_postseason|_all].svg`
+- `docs/team_breakdowns/{TEAM}_{linear|log}_{const|zscore}.svg`
   — one team, nine position panels (`team_breakdown.html`)
 - `docs/data/{pos}_{era}.csv` — the top-5 table behind each grid view
 - `plots/all_1901.png`, `team_breakdowns/SEA_linear_const.png` — landing-page cards / `og:image`
@@ -20,6 +20,24 @@ Two interactive pages swap between pre-rendered SVGs by filename:
 `pipeline_jobs.R` is the single definition of that file set. The plot
 directories are not versioned (they added ~1 GB of git history per
 regeneration); they are rebuilt locally and deployed.
+
+### Switchable layers
+
+Each SVG holds every overlay. The award markers, the postseason lines and, on
+the team breakdowns, the names of the gap-year lines are each drawn inside a
+group of their own, one per panel: `<g class='lyr-awards'>`,
+`<g class='lyr-postseason'>`, `<g class='lyr-names'>`. The pages fetch the SVG,
+place it in the page itself (not in an `<img>`) and show or hide those groups
+with CSS when a checkbox changes, so switching an overlay loads nothing and
+keeps the zoom. Until December 2026 every overlay combination was a file of its
+own (`_awards`, `_postseason`, `_all`), four times as many files.
+
+ggplot cannot name what svglite writes, so a chart built for the site brackets
+each of those layers with two marks (a pin-prick point in a reserved colour),
+and `save_plot()` turns each pair of marks into the group's tags; see
+SWITCHABLE LAYERS in `franchise_war_functions.R`. The marks change nothing else
+in the file, and the output check counts what each group holds against what the
+plot drew.
 
 ## Updating the site
 
@@ -48,7 +66,10 @@ regeneration); they are rebuilt locally and deployed.
    half-written directory; a manifest records what was rendered from which data.
 4. **Validate outputs** (`pipeline_checks.R outputs`) — every expected file
    exists and is complete, no stale files, manifests agree with the data,
-   captions credit the right WAR source, legends match the overlay, the latest
+   captions credit the right WAR source, both overlay legends are present, each
+   switchable layer is in the file once per panel, holds as many elements as the
+   plot drew and only that layer's kinds of element, no gap-year name is cut off
+   by its panel (one left on top of a label is a warning), the latest
    World Series winner has its line drawn in the rendered SVGs (the image itself
    is parsed), the CSVs have 30 franchises × 5 players, and every filename the
    HTML pages can construct exists.
@@ -107,7 +128,7 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 | File | Purpose |
 |---|---|
 | `build.sh` | The one entry point: refresh → validate → render → validate → install → stamp → deploy |
-| `pipeline_jobs.R` | Definition of every output file (eras, positions, teams, overlays) |
+| `pipeline_jobs.R` | Definition of every output file (eras, positions, teams) and of the layers each chart carries |
 | `pipeline_checks.R` | Hard data checks before rendering and output checks after |
 | `render.R` | Parallel renderer with worker verification and a manifest |
 | `franchise_war_functions.R` | Data loading, franchise mapping, per-club positions (shared by both pages), grid plot, z-score pools, awards, postseason |

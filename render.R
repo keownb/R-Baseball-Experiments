@@ -97,22 +97,31 @@ render_job <- function(job) {
       } else {
         p <- generate_franchise_war_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf,
           variable_width = job$vw, pos_year_stats = if (job$vw) pos_year_stats else NULL,
-          show_awards = job$sa, award_data = if (job$sa) award_data else NULL, show_postseason = job$sp)
+          show_awards = job$sa, award_data = if (job$sa) award_data else NULL, show_postseason = job$sp,
+          layer_marks = isTRUE(job$lm))
         save_plot(job$fname, p, PLOT_WIDTH, GRID_HEIGHT, PLOT_DPI)
       }
     } else {
-      p <- generate_team_position_plot(WAR_bat, WAR_pitch, team_code = job$tc, team_name = job$tn,
+      # the site's charts get their gap-year names settled against where the labels really land
+      # (a second pass: see settle_gap_names()); the landing-card PNG is drawn in one pass
+      team_plot <- if (isTRUE(job$lm)) generate_team_position_plot_settled else generate_team_position_plot
+      p <- team_plot(WAR_bat, WAR_pitch, team_code = job$tc, team_name = job$tn,
         show_postseason = job$sp, log_scale = job$il,
         variable_width = job$iz, pos_year_stats = if (job$iz) pos_year_stats else NULL,
-        show_awards = job$sa, award_data = if (job$sa) award_data else NULL)
+        show_awards = job$sa, award_data = if (job$sa) award_data else NULL,
+        layer_marks = isTRUE(job$lm))
       save_plot(job$fname, p, PLOT_WIDTH, 3 * attr(p, "n_positions") + 2, PLOT_DPI)
+      # how the gap-year names came out in the file itself: any still on a label, any cut off
+      if (isTRUE(job$lm)) attr(p, "name_problems") <- count_name_problems(job$fname, (3 * attr(p, "n_positions") + 2) * 72)
     }
     meta <- attr(p, "meta")
     list(id = job$id, file = job$fname, ok = TRUE, bytes = file.info(job$fname)$size,
          seconds = as.numeric(difftime(Sys.time(), t0, units = "secs")),
          max_year = meta$max_year, caption = meta$caption,
          postseason_years = meta$postseason_years, postseason_max_year = meta$postseason_max_year,
-         n_top = meta$n_top)
+         n_top = meta$n_top, layers = if (isTRUE(job$lm)) meta$layers else NULL,
+         names_moved = attr(p, "names_moved"),
+         names_on_labels = attr(p, "name_problems")$names_on_labels, names_cut = attr(p, "name_problems")$names_cut)
   }, error = function(e) list(id = job$id, file = job$fname, ok = FALSE, error = conditionMessage(e)))
   out
 }

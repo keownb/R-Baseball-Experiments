@@ -207,9 +207,12 @@ BR_FEEDS <- c(bat = "https://www.baseball-reference.com/data/war_daily_bat.txt",
 # Download a Baseball-Reference feed into data_cache/ unless a copy newer than
 # max_age_hours already exists. Avoids hammering BR (which rate-limits) when
 # several scripts or worker processes need the same file.
+# With WAR_KEEP_CACHED_FEEDS set (see keep_cached_data() in supplemental_data.R)
+# the cached copy is kept whatever its age.
 br_feed_path <- function(which, max_age_hours = 12, refresh = FALSE) {
   dir.create(SUPP_DIR, showWarnings = FALSE, recursive = TRUE)
   path <- file.path(SUPP_DIR, sprintf("br_war_daily_%s.txt", which))
+  if (keep_cached_data() && !refresh && file.exists(path)) max_age_hours <- Inf
   fresh <- file.exists(path) &&
     difftime(Sys.time(), file.mtime(path), units = "hours") < max_age_hours
   if (refresh || !fresh) {
@@ -358,20 +361,122 @@ load_war_data <- function(refresh = FALSE, source = c("br", "fg")) {
 }
 
 # =============================================================================
+# SEASONS ON THE YEAR AXIS (shared by both chart families)
+# =============================================================================
+# A season is drawn as a rise across its own year, centred on the year's tick:
+# from half a year before the tick to half a year after it, the way a bar chart
+# centres the 2010 bar on 2010. A line therefore starts half a year before its
+# first season's tick, at the WAR the player had before that season (zero for a
+# debut), and ends half a year after its last season's tick. What belongs to a
+# season as a whole (an award marker, a postseason line) sits on the tick, in the
+# middle of that season's rise.
+# Until December 2026 a season was a point on its tick and the line joined the
+# points: a first season was not drawn as a rise at all, every later season's rise
+# was drawn across the year BEFORE it, and a one-season stay was a dot.
+SEASON_HALF <- 0.5
+
+# The points of the line through a run of consecutive seasons: where its first
+# season starts (px, py), then where each season ends. `group` names the column
+# that identifies the run (one row per season in it), `cum` the column holding
+# cumulative WAR at the end of each season.
+season_path <- function(d, group, cum) {
+  first_season <- d %>%
+    group_by(.data[[group]]) %>%
+    slice_min(year_ID, n = 1, with_ties = FALSE) %>%
+    ungroup() %>%
+    mutate(px = year_ID - SEASON_HALF, py = .data[[cum]] - WAR)
+  bind_rows(first_season, d %>% mutate(px = year_ID + SEASON_HALF, py = .data[[cum]])) %>%
+    arrange(.data[[group]], px)
+}
+
+# The y value halfway along a season's rise as it is drawn, i.e. where the rise
+# crosses the season's tick. On the pseudo-log axis of the team breakdowns a rise
+# is a straight line in the axis's own units (asinh(y / 2)), not in WAR.
+season_mid_y <- function(y0, y1, log_scale = FALSE) {
+  if (log_scale) 2 * sinh((asinh(y0 / 2) + asinh(y1 / 2)) / 2) else (y0 + y1) / 2
+}
+
+# =============================================================================
+# SWITCHABLE LAYERS (shared by both chart families)
+# =============================================================================
+# The site serves one SVG per chart with every overlay drawn in it, and the pages
+# switch the award markers, the postseason lines and (team breakdowns) the
+# gap-year names on and off with CSS, without loading another file. For that,
+# each of those layers has to be a group of its own in the file:
+# <g class='lyr-awards'>, <g class='lyr-postseason'>, <g class='lyr-names'>.
+#
+# ggplot cannot name what svglite writes. So a chart built with layer_marks = TRUE
+# brackets each switchable layer with two marks: a pin-prick point in a reserved
+# colour at the corner of every panel, drawn just before the layer and just after
+# it. svglite writes one element per line, panel by panel, layer by layer, so in
+# the file a layer's elements are exactly the lines between its two marks, and
+# save_plot() turns each pair of marks into the group's opening and closing tags
+# (wrap_svg_layers()). The marks themselves never reach the site.
+# Nothing else in the file changes: with the marks' lines taken out, the file is
+# byte for byte what ggplot writes without them. wrap_svg_layers() checks what it
+# can see of that (pairs match, nothing is left over) and stops otherwise.
+SWITCHABLE_LAYERS <- c(awards = "#FE01A", postseason = "#FE01B", names = "#FE01C")
+
+layer_mark <- function(name, edge = c("start", "end")) {
+  annotate("point", x = -Inf, y = -Inf, size = 0.01,
+           colour = paste0(SWITCHABLE_LAYERS[[name]], if (match.arg(edge) == "start") "0" else "1"))
+}
+
+# The layer(s) in `...`, between their marks when the chart is built for the site
+switchable <- function(name, layer_marks, ...) {
+  if (layer_marks) list(layer_mark(name, "start"), ..., layer_mark(name, "end")) else list(...)
+}
+
+# Replace each pair of marks in an SVG file with <g class='lyr-NAME'> ... </g>.
+# Returns (invisibly) how many groups of each kind it made. A file without marks
+# is left alone.
+wrap_svg_layers <- function(file) {
+  svg <- readChar(file, file.info(file)$size, useBytes = TRUE)
+  x <- strsplit(svg, "\n", fixed = TRUE, useBytes = TRUE)[[1]]
+  mark_re <- "^<circle [^>]*stroke: (#FE01[A-C])([01]); fill: #FE01[A-C][01];' />$"
+  at <- grep(mark_re, x, useBytes = TRUE)
+  if (length(at) == 0) {
+    if (grepl("#FE01[A-C][01]", svg, useBytes = TRUE)) stop("layer marks in an unexpected form in ", file)
+    return(invisible(integer(0)))
+  }
+  name <- names(SWITCHABLE_LAYERS)[match(sub(mark_re, "\\1", x[at], useBytes = TRUE), SWITCHABLE_LAYERS)]
+  is_start <- sub(mark_re, "\\2", x[at], useBytes = TRUE) == "0"
+  n <- length(at)
+  # marks come in pairs: a start, then the end of the same layer, with nothing that
+  # opens or closes another group in between (a layer never leaves its panel)
+  ok <- n %% 2 == 0 && !anyNA(name) && all(is_start[seq(1, n, 2)]) && !any(is_start[seq(2, n, 2)]) &&
+    all(name[seq(1, n, 2)] == name[seq(2, n, 2)])
+  if (!ok) stop("unpaired layer marks in ", file)
+  starts <- at[seq(1, n, 2)]; ends <- at[seq(2, n, 2)]
+  for (k in seq_along(starts)) {
+    inside <- x[seq(starts[k], ends[k])]
+    if (any(grepl("^</?g[ >]|^</?defs", inside, useBytes = TRUE))) stop("a layer crosses a group boundary in ", file)
+  }
+  x[starts] <- sprintf("<g class='lyr-%s'>", name[seq(1, n, 2)])
+  x[ends] <- "</g>"
+  out <- paste(x, collapse = "\n")
+  if (endsWith(svg, "\n")) out <- paste0(out, "\n")
+  if (grepl("#FE01[A-C][01]", out, useBytes = TRUE)) stop("layer marks left in ", file)
+  writeBin(charToRaw(out), file)
+  invisible(table(name[seq(1, n, 2)]))
+}
+
+# =============================================================================
 # MAIN PLOTTING FUNCTION
 # =============================================================================
 
 generate_franchise_war_plot <- function(
-    war_data, 
-    player_type_label, 
-    start_year = 1901, 
+    war_data,
+    player_type_label,
+    start_year = 1901,
     top_n = 5,
     position_filter = NULL,  # NULL = all, or "C", "1B", "2B", "SS", "3B", "OF", "SP", "RP"
     variable_width = FALSE,  # Z-score line width
     pos_year_stats = NULL,   # Required if variable_width = TRUE
     show_awards = FALSE,
     award_data = NULL,       # Required if show_awards = TRUE
-    show_postseason = FALSE
+    show_postseason = FALSE,
+    layer_marks = FALSE      # TRUE for the site's SVGs: see SWITCHABLE LAYERS
 ) {
   
   war_data <- war_data %>% mutate(franchise = franchise_map(team_ID, year_ID))
@@ -461,9 +566,11 @@ generate_franchise_war_plot <- function(
       name_common
     })
   
-  # x-axis range and breaks follow the data (latest season + 1 so end labels fit)
+  # x-axis range and breaks follow the data: from the start of the first season
+  # shown to a year past the end of the latest one, so end labels fit
   end_year <- max(plot_data$year_ID, na.rm = TRUE)
-  x_max <- end_year + 1
+  x_min <- start_year - SEASON_HALF
+  x_max <- end_year + SEASON_HALF + 1
   last_decade <- floor(end_year / 10) * 10
   if (start_year >= 1990) {
     x_breaks <- seq(2000, last_decade, 10)
@@ -486,43 +593,51 @@ generate_franchise_war_plot <- function(
     if (!is.null(zscore_pos)) {
       pos_stats_filtered <- pos_year_stats %>% filter(position == zscore_pos)
       
-      # One segment per season, ending at that season's point and as wide as its
-      # z-score. It starts at the previous season's point, or one year back when the
-      # player is returning after years away (see the dotted connector below). The
-      # first season of an era view has no segment: the lines start at start_year.
+      # One segment per season shown, across that season's own year (see SEASONS ON
+      # THE YEAR AXIS) and as wide as its z-score. Every season has one: a season
+      # without a width would be a hole in the line, so that is an error, not a skip.
       top_segments <- plot_data %>%
         filter(is_top) %>%
         left_join(pos_stats_filtered, by = c("year_ID")) %>%
         mutate(
           war_zscore = (WAR - mean_WAR) / sd_WAR,
-          width_z = pmin(pmax(war_zscore, 0), 4),
-          seg_year = if_else(returned, year_ID - 1, prev_year)
-        ) %>%
-        filter(!is.na(prev_year), year_ID > start_year, !is.na(width_z))
+          width_z = pmin(pmax(war_zscore, 0), 4)
+        )
+      if (anyNA(top_segments$width_z)) {
+        stop("no z-score for ", sum(is.na(top_segments$width_z)), " season(s) of position ", zscore_pos,
+             ", e.g. ", paste(head(unique(top_segments$year_ID[is.na(top_segments$width_z)]), 5), collapse = ", "))
+      }
     }
   }
 
   # --- Build the plot ---
   top_plot_data <- filter(plot_data, is_top)
 
-  # Years away from the club. The line stops at the last season before the player
-  # left; a thin dotted line carries his total, flat, across the seasons he was gone;
-  # and the season he came back is drawn as its own rise over the year before its
-  # point, like every other season's. (One straight line from the season he left to
-  # the season he returned, as drawn before December 2026, spread the return season's
-  # WAR over the years he was not there.) An era view shows only what falls inside it.
-  returns <- top_plot_data %>%
-    filter(returned, year_ID > start_year) %>%
-    mutate(away_from = pmax(prev_year, start_year))
-  away <- returns %>% filter(away_from < year_ID - 1)
+  # One line per unbroken run of seasons with the club (a stint), each season a
+  # rise across its own year. An era view shows the seasons from start_year on, so
+  # the line of a player who arrived earlier enters at the left edge, at the WAR he
+  # had with the club before the era's first season.
+  top_paths <- season_path(top_plot_data, "stint_id", "cumWAR_franchise")
+
+  # Years away from the club. The line stops at the end of the last season before
+  # the player left; a thin dotted line carries his total, flat, across the seasons
+  # he was gone; and his line picks up again at the start of the season he came
+  # back. (One straight line from the season he left to the season he returned, as
+  # drawn before December 2026, spread the return season's WAR over the years he
+  # was not there.) An era view shows only what falls inside it.
+  away <- top_plot_data %>%
+    filter(returned) %>%
+    mutate(away_from = pmax(prev_year + SEASON_HALF, x_min),
+           away_to = year_ID - SEASON_HALF) %>%
+    filter(away_from < away_to)
 
   p <- ggplot(top_plot_data, aes(x = year_ID, y = cumWAR_franchise))
 
   if (!is.null(top_segments) && nrow(top_segments) > 0) {
     p <- p + geom_segment(
       data = top_segments,
-      aes(x = seg_year, xend = year_ID,
-          y = prev_cumWAR, yend = cumWAR_franchise,
+      aes(x = year_ID - SEASON_HALF, xend = year_ID + SEASON_HALF,
+          y = cumWAR_franchise - WAR, yend = cumWAR_franchise,
           linewidth = width_z, color = franchise),
       lineend = "round", linejoin = "round"
     ) +
@@ -535,44 +650,39 @@ generate_franchise_war_plot <- function(
     )
   } else {
     p <- p + geom_line(
-      data = top_plot_data,
-      aes(group = stint_id, color = franchise),
+      data = top_paths,
+      aes(x = px, y = py, group = stint_id, color = franchise),
       linewidth = 1
     )
   }
   if (nrow(away) > 0) {
     p <- p + geom_segment(
       data = away,
-      aes(x = away_from, xend = year_ID - 1, y = prev_cumWAR, yend = prev_cumWAR, color = franchise),
+      aes(x = away_from, xend = away_to, y = prev_cumWAR, yend = prev_cumWAR, color = franchise),
       linewidth = 0.45, linetype = "12"
     )
   }
-  if (nrow(returns) > 0 && (is.null(top_segments) || nrow(top_segments) == 0)) {
-    p <- p + geom_segment(
-      data = returns,
-      aes(x = year_ID - 1, xend = year_ID, y = prev_cumWAR, yend = cumWAR_franchise, color = franchise),
-      linewidth = 1, lineend = "round"
-    )
-  }
-  
+
   # Award markers (before labels so labels render on top)
   if (show_awards && !is.null(award_data)) {
     # All-Star rows carry the club the player represented; keep them on that
-    # franchise's line only (a mid-season trade otherwise marks both clubs)
+    # franchise's line only (a mid-season trade otherwise marks both clubs).
+    # A marker sits on its season's tick, halfway up that season's rise.
     award_markers <- top_plot_data %>%
       filter(is_top) %>%
       inner_join(award_data, by = c("player_ID" = "playerID", "year_ID" = "yearID"),
                  relationship = "many-to-many") %>%
       filter(award %in% c("MVP", "CYA", "AS"),
              is.na(award_franchise) | award_franchise == franchise) %>%
-      mutate(award = factor(award, levels = c("MVP", "CYA", "AS")))
-    
+      mutate(award = factor(award, levels = c("MVP", "CYA", "AS")),
+             cumWAR_franchise = season_mid_y(cumWAR_franchise - WAR, cumWAR_franchise))
+
     if (nrow(award_markers) > 0) {
-      p <- p + geom_point(
+      p <- p + switchable("awards", layer_marks, geom_point(
         data = award_markers,
         aes(shape = award, size = award, fill = award),
         color = "black", stroke = 0.5
-      ) +
+      )) +
       scale_shape_manual(name = "Awards",
         values = c("MVP" = 23, "CYA" = 24, "AS" = 21)) +
       scale_size_manual(name = "Awards",
@@ -597,20 +707,21 @@ generate_franchise_war_plot <- function(
     )
     
     if (nrow(all_postseason) > 0) {
-      p <- p + geom_vline(
+      p <- p + switchable("postseason", layer_marks, geom_vline(
         data = all_postseason,
         aes(xintercept = yearID, linetype = achievement),
         alpha = 0.3, linewidth = 0.3,
         key_glyph = "path"     # horizontal key: dashed, dotted and dot-dash can be told apart
-      ) +
+      )) +
       postseason_linetype_scale()
     }
   }
   
-  # Labels (after awards/postseason so labels render on top)
+  # Labels (after awards/postseason so labels render on top): one per player and
+  # club, at the end of his last season there
   p <- p + geom_label_repel(
     data = filter(top_plot_data, year_ID == max_year),
-    aes(label = name_label, color = franchise),
+    aes(x = year_ID + SEASON_HALF, label = name_label, color = franchise),
     size = 2.2, fill = alpha("white", 0.85), label.size = 0,
     segment.size = 0.3, segment.alpha = 0.5,
     max.overlaps = 15, nudge_y = 3,
@@ -629,7 +740,7 @@ generate_franchise_war_plot <- function(
     scale_x_continuous(breaks = x_breaks) +
     ggh4x::facet_wrap2(~ factor(franchise, levels = .strip_franchise_order), ncol = 5, axes = "x",
       strip = ggh4x::strip_themed(text_x = .strip_text_elems[intersect(.strip_franchise_order, unique(top_plot_data$franchise))])) +
-    coord_cartesian(xlim = c(start_year, x_max), ylim = c(0, ceiling(max(top_plot_data$cumWAR_franchise, na.rm = TRUE) * 1.1 / 5) * 5)) +
+    coord_cartesian(xlim = c(x_min, x_max), ylim = c(0, ceiling(max(top_plot_data$cumWAR_franchise, na.rm = TRUE) * 1.1 / 5) * 5)) +
     theme_minimal() +
     theme(
       legend.position = "top",
@@ -677,7 +788,11 @@ generate_franchise_war_plot <- function(
     max_year = end_year, caption = paste0("Source: ", war_source_label(), " WAR + Lahman"),
     n_top = nrow(top_summary),
     postseason_years = if (show_postseason && exists("all_postseason") && nrow(all_postseason) > 0) sort(unique(all_postseason$yearID)) else NULL,
-    postseason_max_year = if (show_postseason && exists("all_postseason") && nrow(all_postseason) > 0) max(all_postseason$yearID) else NULL)
+    postseason_max_year = if (show_postseason && exists("all_postseason") && nrow(all_postseason) > 0) max(all_postseason$yearID) else NULL,
+    # how many elements each switchable layer draws (the validator counts them in the file)
+    layers = list(
+      awards = if (show_awards && exists("award_markers", inherits = FALSE)) nrow(award_markers) else 0L,
+      postseason = if (show_postseason && exists("all_postseason", inherits = FALSE) && !is.null(all_postseason)) nrow(all_postseason) else 0L))
   
   return(p)
 }
@@ -698,10 +813,13 @@ HAVE_PNGQUANT <- nzchar(Sys.which("pngquant"))
 
 save_plot <- function(filename, plot, width, height, dpi = 150) {
   ext <- tolower(tools::file_ext(filename))
+  marked <- any(vapply(plot$layers, function(l) isTRUE(startsWith(as.character(l$aes_params$colour %||% ""), "#FE01")), logical(1)))
+  if (marked && ext != "svg") stop("a chart built with layer_marks = TRUE can only be saved as SVG: ", filename)
   tmp <- file.path(dirname(filename), paste0(".", basename(filename), ".", Sys.getpid(), ".tmp.", ext))
   on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
   if (ext == "svg") {
     ggsave(tmp, plot = plot, width = width, height = height, device = svglite::svglite)
+    wrap_svg_layers(tmp)   # a chart built with layer_marks = TRUE: marks -> <g class='lyr-...'> groups
   } else if (ext == "pdf") {
     ggsave(tmp, plot = plot, width = width, height = height, device = grDevices::cairo_pdf)
   } else {
@@ -915,13 +1033,19 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
     select(-scale) %>%
     rename(year_ID = yearID)
 
-  # Every position gets a row for every season in its range (a season with no
+  # Every position gets a row for every season in the data (a season with no
   # qualified pool borrows the nearest season's stats, its mean scaled to the
   # borrowing season's length) so no line segment is ever dropped for want of a
-  # comparison pool.
+  # comparison pool. That includes the seasons before a position's first pool: a
+  # club's designated hitter is filed on its DH panel for all his seasons there,
+  # also those before 1973, when he played the field (Ron Blomberg's 1969-72 as a
+  # Yankee are measured against the designated hitters of 1973). Until December
+  # 2026 the rows stopped at each position's own first pool, and those seasons'
+  # segments were silently left out of the z-score charts.
+  all_seasons <- seq(min(pos_year_stats$year_ID), max(pos_year_stats$year_ID))
   pos_year_stats <- pos_year_stats %>%
     group_by(position) %>%
-    tidyr::complete(year_ID = seq(min(year_ID), max(year_ID))) %>%
+    tidyr::complete(year_ID = all_seasons) %>%
     arrange(year_ID, .by_group = TRUE) %>%
     tidyr::fill(mean_WAR, sd_WAR, n_players, donor_scale, .direction = "downup") %>%
     ungroup() %>%

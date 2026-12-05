@@ -47,6 +47,9 @@ if [ "$REFRESH" = 1 ]; then
   "$RSCRIPT" -e 'suppressMessages(source("franchise_war_functions.R")); invisible(load_war_data(refresh = TRUE))' 2>&1 | tee "$LOG/refresh.log"
 else
   log "step 1/7  skipping data refresh (--no-refresh)"
+  # ...and keep what is cached whatever its age: the Baseball-Reference feeds and an open
+  # season's supplement (see keep_cached_data() in supplemental_data.R)
+  export WAR_KEEP_CACHED_FEEDS=1
 fi
 
 # 2. Hard data checks per source (season coverage, mappings, positions, postseason, awards)
@@ -109,7 +112,7 @@ if [ "$DEPLOY" = 1 ]; then
   files="war_explorer.html team_breakdown.html index.html about.html changelog.html"
   for s in $SOURCES; do
     sfx=""; [ "$s" = fg ] && sfx="_fg"
-    files="$files plots$sfx/all_1901_postseason.svg team_breakdowns$sfx/MIL_linear_const_postseason.svg"
+    files="$files plots$sfx/all_1901.svg team_breakdowns$sfx/MIL_linear_const.svg"
     files="$files $(cd docs && ls "plots$sfx"/*.svg "team_breakdowns$sfx"/*.svg | awk 'BEGIN { srand() } { print rand() "\t" $0 }' | sort -n | awk 'NR <= 3' | cut -f2 | tr '\n' ' ')"
   done
   log "step 7/7  deploying"

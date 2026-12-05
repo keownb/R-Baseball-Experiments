@@ -185,10 +185,27 @@
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-6px); }
     }
-    .panzoom-container img {
+    .panzoom-container svg {
       width: 100%;
+      height: auto;
       display: block;
     }
+    .plot-message {
+      color: #8888aa;
+      background: #fff;
+      padding: 60px 20px;
+      text-align: center;
+      font-size: 14px;
+      /* as tall as the frame around it: Panzoom zooms in on anything shorter to fill
+         the frame, and would start the chart zoomed in after it */
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    /* Each chart is one SVG with every overlay drawn in it as a group of its own;
+       the checkboxes show and hide the groups (see README, "Switchable layers"). */
+    .hide-awards .lyr-awards,
+    .hide-postseason .lyr-postseason,
+    .hide-names .lyr-names { display: none; }
     footer {
       text-align: center;
       max-width: 2400px;
@@ -229,7 +246,8 @@
       A per-team breakdown of cumulative WAR, split into 9 facets — one for each fielding position
       (C, 1B, 2B, SS, 3B, OF, SP, RP, DH). See how a single franchise has built value at each
       position across its history. Toggle between linear and log scales, z-score line widths, and
-      overlay award markers or postseason indicators.
+      overlay award markers or postseason indicators. The names over the thinner lines (the best
+      player of a stretch when none of the top five was playing) can be switched off.
     </p>
   </div>
 
@@ -322,6 +340,14 @@
       </div>
     </div>
 
+    <div class="control-group">
+      <label>&nbsp;</label>
+      <div class="checkbox-group">
+        <input type="checkbox" id="names" checked>
+        <label for="names" title="Names of the best players of gap years (the thinner lines in the team's second colour)">Gap-Year Names</label>
+      </div>
+    </div>
+
     <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
     <button class="reset-btn" id="share-link" title="Copy shareable link">📋 Copy Link</button>
   </div>
@@ -333,7 +359,7 @@
     </div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <img id="plot-image" src="team_breakdowns/SEA_linear_const.svg" alt="Team Breakdown Plot" style="width:100%; display:block;">
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612042320" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
       </div>
       <div class="pan-indicator" id="pan-indicator"><span>↓ Drag to see more positions ↓</span></div>
     </div>
@@ -366,17 +392,18 @@
     const warSelect = document.getElementById('war-source');
     const awardsCheck = document.getElementById('awards');
     const postseasonCheck = document.getElementById('postseason');
-    const plotImage = document.getElementById('plot-image');
+    const namesCheck = document.getElementById('names');
+    const plotHolder = document.getElementById('plot-holder');
     const plotTitle = document.getElementById('plot-title');
     const resetBtn = document.getElementById('reset-zoom');
     const panzoomContainer = document.getElementById('panzoom-container');
     const imageWrapper = document.getElementById('image-wrapper');
 
-    const panzoom = Panzoom(panzoomContainer, {
-      maxScale: 5,
-      minScale: 0.5,
-      contain: 'outside'
-    });
+    // Zoom and pan come from the Panzoom script, which is loaded from a CDN. If it did
+    // not arrive the chart is still shown, just without zoom.
+    const panzoom = typeof Panzoom === 'function'
+      ? Panzoom(panzoomContainer, { maxScale: 5, minScale: 0.5, contain: 'outside' })
+      : { reset() {}, zoomWithWheel() {}, pan() {}, getPan() { return { x: 0, y: 0 }; }, getScale() { return 1; } };
     imageWrapper.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
@@ -408,6 +435,46 @@
     if (urlParams.get('war') === 'fg') warSelect.value = 'fg';
     if (urlParams.has('awards')) awardsCheck.checked = urlParams.get('awards') === '1';
     if (urlParams.has('postseason')) postseasonCheck.checked = urlParams.get('postseason') === '1';
+    if (urlParams.has('names')) namesCheck.checked = urlParams.get('names') !== '0';
+
+    // The chart is one SVG with every overlay drawn in it as a group of its own
+    // (award markers, postseason lines, the gap-year names). It is fetched and placed in the page
+    // itself, not shown as an image, so that the checkboxes can show and hide those
+    // groups: switching one neither loads another file nor resets the zoom.
+    let currentUrl = null;
+    let loadSeq = 0;
+    async function loadPlot(url) {
+      // every request outdates the ones before it, also a request for the chart already
+      // shown: without that, going A -> B -> A quickly let B's late reply replace A
+      const seq = ++loadSeq;
+      if (url === currentUrl) return;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const svg = new DOMParser().parseFromString(await res.text(), 'image/svg+xml').documentElement;
+        if (seq !== loadSeq) return;                  // a newer chart was asked for meanwhile
+        if (svg.nodeName !== 'svg') throw new Error('not an SVG');
+        svg.removeAttribute('width');                 // sized by CSS; the viewBox keeps the proportions
+        svg.removeAttribute('height');
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', 'Team breakdown chart');
+        plotHolder.replaceChildren(document.importNode(svg, true));
+        currentUrl = url;
+        // Panzoom applies a transform on the next animation frame and works out the
+        // allowed zoom from the chart's size as drawn at that moment, so the reset gets
+        // a frame of its own, after any transform still waiting (frames wait while the
+        // page sits in a background tab; resetting at once left such a tab zoomed in).
+        requestAnimationFrame(resetZoom);
+      } catch (err) {
+        if (seq !== loadSeq) return;
+        currentUrl = null;
+        const p = document.createElement('p');
+        p.className = 'plot-message';
+        p.textContent = 'Chart not found. Rebuild the site with ./build.sh.';
+        plotHolder.replaceChildren(p);
+        requestAnimationFrame(resetZoom);             // so the message is not left zoomed or panned out of sight
+      }
+    }
 
     function updatePlot() {
       const team = teamSelect.value;
@@ -416,19 +483,14 @@
       const war = warSelect.value;
       const showAwards = awardsCheck.checked;
       const showPostseason = postseasonCheck.checked;
+      const showNames = namesCheck.checked;
 
-      // Build filename: {TEAM}_{scale}_{width}[_awards|_postseason|_all].svg
-      let fname = `${team}_${scale}_${width}`;
-      if (showAwards && showPostseason) {
-        fname += '_all';
-      } else if (showAwards) {
-        fname += '_awards';
-      } else if (showPostseason) {
-        fname += '_postseason';
-      }
+      // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      plotImage.src = `${plotDir}/${fname}.svg?v=202612041649`;
-      plotImage.onload = resetZoom;
+      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612042320`);
+      plotHolder.classList.toggle('hide-awards', !showAwards);
+      plotHolder.classList.toggle('hide-postseason', !showPostseason);
+      plotHolder.classList.toggle('hide-names', !showNames);
 
       // Title
       const name = teamNames[team] || team;
@@ -444,6 +506,7 @@
       if (war === 'fg') params.set('war', 'fg');
       if (showAwards) params.set('awards', '1');
       if (showPostseason) params.set('postseason', '1');
+      if (!showNames) params.set('names', '0');
       const qs = params.toString();
       history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
 
@@ -457,6 +520,7 @@
     warSelect.addEventListener('change', updatePlot);
     awardsCheck.addEventListener('change', updatePlot);
     postseasonCheck.addEventListener('change', updatePlot);
+    namesCheck.addEventListener('change', updatePlot);
 
     document.getElementById('share-link').addEventListener('click', () => {
       const btn = document.getElementById('share-link');
@@ -468,10 +532,6 @@
         btn.textContent = '✓ Copied!';
         setTimeout(() => { btn.textContent = '📋 Copy Link'; }, 1500);
       }, byHand);
-    });
-
-    plotImage.addEventListener('error', function() {
-      this.alt = 'Chart not found. Rebuild the site with ./build.sh.';
     });
 
     updatePlot();

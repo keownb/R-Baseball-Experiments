@@ -154,9 +154,19 @@
         missed time or league-average play. The higher a line ends, the more total value that player
         delivered to that franchise. Of course this necessarily de-emphasizes the contributions of
         players who moved between teams frequently, or perhaps had one or two standout seasons.
-        That is by design. On the grid, a thin dotted line carries a player's total across
-        seasons in which he did not play for the franchise (another team, military service,
-        a year lost to injury), and his line picks up again the year he came back.
+        That is by design.
+      </p>
+      <p>
+        <strong>Seasons on the year axis:</strong> each season is drawn as a rise centred on its
+        year, from half a year before the year's tick mark to half a year after it (the way a bar
+        chart centres the 2010 bar on 2010). A line therefore starts half a year before a
+        player's first season with the franchise, at zero (or, in a view that begins later, at the
+        WAR he already had), and ends half a year after his last. An award marker or postseason
+        line sits on the tick, in the middle of the season it belongs to.
+        On the grid, a thin dotted line carries a player's total across seasons in which he did
+        not play for the franchise (another team, military service, a year lost to injury), and
+        his line picks up again at the start of the season he came back. On the team breakdowns
+        each unbroken run of seasons is its own line with its own label.
       </p>
       <p>
         <strong>Z-Score Line Width:</strong> When enabled, line thickness encodes how exceptional a
@@ -168,7 +178,9 @@
         games); the standard deviation is left
         unsmoothed to preserve actual within-year variance. The width represents how many standard
         deviations above the mean a player's season was. Thicker lines = more dominant seasons
-        compared to peers at the same position.
+        compared to peers at the same position. A season with no pool of its own (a team's
+        designated hitter in his years there before 1973, when he played the field) is compared
+        with the nearest season that has one.
       </p>
       <p>
         <strong>Overlay Markers:</strong> Award markers can be toggled on top of the WAR lines.
@@ -177,7 +189,17 @@
         a vertical line at each season the franchise won at least one postseason series, styled
         by the biggest one it won (World Series, pennant/LCS, Division Series, Wild Card). A
         pennant from before the LCS era (pre-1969) counts even when the World Series was lost;
-        a club that lost its first series gets no line.
+        a club that lost its first series gets no line. Every chart carries both overlays, and
+        the Awards and Postseason switches show and hide them in place: nothing reloads and
+        the zoom stays where it is. (The legend in the chart lists both whether or not they are
+        switched on.)
+      </p>
+      <p>
+        <strong>Best in gap years:</strong> on the team breakdowns, a thinner line in the team's
+        second colour marks the best player of a stretch of two or more seasons in which none of
+        the position's top five was playing. His name is written upright beside the line, as a
+        rule just above its middle; the Gap-Year Names switch hides the names and leaves the
+        lines.
       </p>
     </div>
 

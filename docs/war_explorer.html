@@ -192,10 +192,26 @@
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(-6px); }
     }
-    .panzoom-container img {
+    .panzoom-container svg {
       width: 100%;
+      height: auto;
       display: block;
     }
+    .plot-message {
+      color: #8888aa;
+      background: #fff;
+      padding: 60px 20px;
+      text-align: center;
+      font-size: 14px;
+      /* as tall as the frame around it: Panzoom zooms in on anything shorter to fill
+         the frame, and would start the chart zoomed in after it */
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    /* Each chart is one SVG with every overlay drawn in it as a group of its own;
+       the checkboxes show and hide the groups (see README, "Switchable layers"). */
+    .hide-awards .lyr-awards,
+    .hide-postseason .lyr-postseason { display: none; }
     .team-tooltip {
       position: absolute;
       background: rgba(22, 33, 62, 0.92);
@@ -340,7 +356,7 @@
     </div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <img id="plot-image" src="plots/all_1901.svg" alt="WAR Plot" style="width:100%; display:block;">
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="plots/all_1901.svg?v=202612042320" alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
       </div>
       <div class="team-tooltip" id="team-tooltip"></div>
       <div class="pan-indicator" id="pan-indicator"><span>↓ Drag to see more teams ↓</span></div>
@@ -384,19 +400,18 @@
     const warSelect = document.getElementById('war-source');
     const awardsCheck = document.getElementById('awards');
     const postseasonCheck = document.getElementById('postseason');
-    const plotImage = document.getElementById('plot-image');
+    const plotHolder = document.getElementById('plot-holder');
     const plotTitle = document.getElementById('plot-title');
     const eraInfoDiv = document.getElementById('era-info');
     const imageWrapper = document.getElementById('image-wrapper');
     const panzoomContainer = document.getElementById('panzoom-container');
     const resetBtn = document.getElementById('reset-zoom');
 
-    // Initialize Panzoom on the container so all layers zoom/pan together
-    const panzoom = Panzoom(panzoomContainer, {
-      maxScale: 5,
-      minScale: 0.5,
-      contain: 'outside'
-    });
+    // Zoom and pan come from the Panzoom script, which is loaded from a CDN. If it did
+    // not arrive the chart is still shown, just without zoom.
+    const panzoom = typeof Panzoom === 'function'
+      ? Panzoom(panzoomContainer, { maxScale: 5, minScale: 0.5, contain: 'outside' })
+      : { reset() {}, zoomWithWheel() {}, pan() {}, getPan() { return { x: 0, y: 0 }; }, getScale() { return 1; } };
     imageWrapper.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
@@ -428,6 +443,45 @@
     if (urlParams.has('awards')) awardsCheck.checked = urlParams.get('awards') === '1';
     if (urlParams.has('postseason')) postseasonCheck.checked = urlParams.get('postseason') === '1';
 
+    // The chart is one SVG with every overlay drawn in it as a group of its own
+    // (award markers, postseason lines). It is fetched and placed in the page
+    // itself, not shown as an image, so that the checkboxes can show and hide those
+    // groups: switching one neither loads another file nor resets the zoom.
+    let currentUrl = null;
+    let loadSeq = 0;
+    async function loadPlot(url) {
+      // every request outdates the ones before it, also a request for the chart already
+      // shown: without that, going A -> B -> A quickly let B's late reply replace A
+      const seq = ++loadSeq;
+      if (url === currentUrl) return;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const svg = new DOMParser().parseFromString(await res.text(), 'image/svg+xml').documentElement;
+        if (seq !== loadSeq) return;                  // a newer chart was asked for meanwhile
+        if (svg.nodeName !== 'svg') throw new Error('not an SVG');
+        svg.removeAttribute('width');                 // sized by CSS; the viewBox keeps the proportions
+        svg.removeAttribute('height');
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', 'Cumulative WAR by franchise');
+        plotHolder.replaceChildren(document.importNode(svg, true));
+        currentUrl = url;
+        // Panzoom applies a transform on the next animation frame and works out the
+        // allowed zoom from the chart's size as drawn at that moment, so the reset gets
+        // a frame of its own, after any transform still waiting (frames wait while the
+        // page sits in a background tab; resetting at once left such a tab zoomed in).
+        requestAnimationFrame(resetZoom);
+      } catch (err) {
+        if (seq !== loadSeq) return;
+        currentUrl = null;
+        const p = document.createElement('p');
+        p.className = 'plot-message';
+        p.textContent = 'Chart not found. Rebuild the site with ./build.sh.';
+        plotHolder.replaceChildren(p);
+        requestAnimationFrame(resetZoom);             // so the message is not left zoomed or panned out of sight
+      }
+    }
+
     function updatePlot() {
       const position = positionSelect.value;
       const era = eraSelect.value;
@@ -435,22 +489,12 @@
       const showAwards = awardsCheck.checked;
       const showPostseason = postseasonCheck.checked;
 
-      // Build filename: {pos}_{era}[_awards|_postseason|_all].svg
-      let fname = `${position}_${era}`;
-      if (showAwards && showPostseason) {
-        fname += '_all';
-      } else if (showAwards) {
-        fname += '_awards';
-      } else if (showPostseason) {
-        fname += '_postseason';
-      }
+      // One file per position and era: {pos}_{era}.svg
       const plotDir = war === 'fg' ? 'plots_fg' : 'plots';
-      plotImage.src = `${plotDir}/${fname}.svg?v=202612041649`;
+      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612042320`);
+      plotHolder.classList.toggle('hide-awards', !showAwards);
+      plotHolder.classList.toggle('hide-postseason', !showPostseason);
 
-      
-      // Reset zoom on new image
-      plotImage.onload = resetZoom;
-      
       // Update title
       const typeLabel = positionLabels[position] || position.toUpperCase();
       plotTitle.textContent = `Cumulative WAR by Franchise — ${typeLabel} (${era}-Present)${war === 'fg' ? ' · fWAR' : ''}`;
@@ -490,11 +534,6 @@
       }, byHand);
     });
 
-    // Handle image load errors
-    plotImage.addEventListener('error', function() {
-      this.alt = 'Chart not found. Rebuild the site with ./build.sh.';
-    });
-
     // --- Click-to-navigate: grid image → team breakdown ---
     // 5 cols × 6 rows, teams ordered by division (alphabetical within)
     const GRID_TEAMS = [
@@ -517,23 +556,19 @@
       STL:'St. Louis Cardinals', ATL:'Atlanta Braves', MIA:'Miami Marlins',
       NYM:'New York Mets', PHI:'Philadelphia Phillies', WSN:'Washington Nationals'
     };
-    // Grid bounding box as fractions of image (measured from rendered plots)
-    // Awards/postseason legends push panels down, so top shifts
-    const GRID_BASE    = { left: 0.0155, right: 1.0, top: 0.022, bottom: 0.991, cols: 5, rows: 6 };
-    const GRID_OVERLAY = { left: 0.0155, right: 1.0, top: 0.0446, bottom: 0.991, cols: 5, rows: 6 };
-
-    function getGrid() {
-      return (awardsCheck.checked || postseasonCheck.checked) ? GRID_OVERLAY : GRID_BASE;
-    }
+    // Grid bounding box as fractions of the chart (measured from rendered plots). The
+    // legend row above the panels is always there: every chart carries both overlays.
+    const GRID = { left: 0.0155, right: 1.0, top: 0.0446, bottom: 0.991, cols: 5, rows: 6 };
 
     const teamTooltip = document.getElementById('team-tooltip');
 
     function getGridTeam(e) {
-      const GRID = getGrid();
-      // Convert page coords to image-fraction coords, from the image's box as drawn:
+      // Convert page coords to chart-fraction coords, from the chart's box as drawn:
       // panzoom scales around the container's centre, so the pan offset alone does
-      // not locate the image once it is zoomed
-      const rect = plotImage.getBoundingClientRect();
+      // not locate the chart once it is zoomed
+      const chart = plotHolder.querySelector('svg');
+      if (!chart) return null;
+      const rect = chart.getBoundingClientRect();
       if (!rect.width || !rect.height) return null;
       const fx = (e.clientX - rect.left) / rect.width;
       const fy = (e.clientY - rect.top) / rect.height;
@@ -545,16 +580,26 @@
       return GRID_TEAMS[row][col];
     }
 
-    // Track drag distance to distinguish click from pan
-    let dragDistance = 0;
-    panzoomContainer.addEventListener('panzoomstart', () => { dragDistance = 0; });
-    panzoomContainer.addEventListener('panzoomchange', (e) => {
-      dragDistance += Math.abs(e.detail.dx || 0) + Math.abs(e.detail.dy || 0);
-    });
+    // Tell a click from a pan by how far the pointer travels between press and release.
+    // (Panzoom's change events carry no distance, so measuring it from them counted every
+    // drag as a click: releasing the mouse over a team after panning opened its page.)
+    // Listening on the way down, because Panzoom stops the press from bubbling up.
+    let pressAt = null;
+    let travelled = 0;
+    imageWrapper.addEventListener('pointerdown', (e) => {
+      pressAt = { x: e.clientX, y: e.clientY };
+      travelled = 0;
+    }, true);
+    imageWrapper.addEventListener('pointermove', (e) => {
+      if (pressAt) travelled = Math.max(travelled, Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y));
+    }, true);
 
     imageWrapper.addEventListener('click', (e) => {
       // Only navigate if user didn't drag (pan)
-      if (dragDistance > 5) return;
+      const dragged = travelled > 5;
+      pressAt = null;
+      travelled = 0;
+      if (dragged) return;
       const team = getGridTeam(e);
       if (!team) return;
       const params = new URLSearchParams();

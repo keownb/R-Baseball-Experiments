@@ -35,6 +35,13 @@
 SUPP_DIR <- "data_cache"
 MLB_API  <- "https://statsapi.mlb.com/api/v1/"
 SUPP_MAX_AGE_HOURS <- 12          # same horizon as the Baseball-Reference feed cache
+
+# WAR_KEEP_CACHED_FEEDS=1 (set by `./build.sh --no-refresh` and `--from-stage`) keeps
+# whatever is cached, however old: the Baseball-Reference feeds and an open season's
+# supplement. A build that says it reuses the cached data then really does; before
+# December 2026 such a build quietly fetched new data once the cache was more than
+# 12 hours old. Unset, empty, 0, false and no all mean off.
+keep_cached_data <- function() !tolower(Sys.getenv("WAR_KEEP_CACHED_FEEDS")) %in% c("", "0", "false", "no")
 SEASON_CLOSED_MD   <- "-12-01"    # MVP / Cy Young are announced by late November
 
 # MLB Stats API team abbreviations -> site franchise codes (identity otherwise)
@@ -305,6 +312,7 @@ build_supp_seriespost <- function(year, teams) {
 # year; until then its cache expires like the WAR feeds do.
 .supp_cache_fresh <- function(paths, year, max_age_hours = SUPP_MAX_AGE_HOURS) {
   if (!all(file.exists(paths))) return(FALSE)
+  if (keep_cached_data()) return(TRUE)
   if (Sys.Date() > as.Date(paste0(year, SEASON_CLOSED_MD))) return(TRUE)
   age <- as.numeric(difftime(Sys.time(), min(file.mtime(paths)), units = "hours"))
   age < max_age_hours

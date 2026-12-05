@@ -55,6 +55,86 @@
     <p class="subtitle">What changed, and when.</p>
 
     <div class="entry">
+      <h2>A name on every gap-year line, and overlays that switch in place</h2>
+      <div class="date">December 4, 2026</div>
+      <p>Changes to the labels on the team breakdowns and to how both pages load their charts. Like the
+         entry below, they change no number and no ranking.</p>
+      <ul>
+        <li><strong>Every "best in gap years" line carries its name</strong>, written upright above the
+            line. The names used to be laid out flat beside the lines wherever there was room: they
+            crowded the panels, covered the starts of the top-five lines next to them, and 86 lines on the
+            linear charts got no name at all because none would fit. A name now stands just above the
+            middle of its own line. Where a top player's label is in the way it moves along the line to
+            the nearest clear spot, keeping off the seasons that have a postseason line where it can. With
+            no clear spot above the line (a label, or on the log scale the top of the chart) it is written
+            just below the line instead, and with none there either it starts above the label: about one
+            name in sixteen on the linear charts, a handful on the log scale. The top players' labels are
+            never moved to make room for a name.</li>
+        <li><strong>A Gap-Year Names switch</strong> on the team breakdown hides those names and leaves the
+            lines. It starts switched on.</li>
+        <li><strong>Awards, Postseason and the names switch in place.</strong> Each chart is now a single
+            file with every overlay in it, and the page shows and hides them: a switch no longer loads
+            another chart, and the zoom stays where it was. The legend inside the chart lists Awards and
+            Postseason whether or not they are switched on. (372 chart files, down from 1,488.)</li>
+        <li><strong>The legend row no longer runs off the edge.</strong> On the z-score breakdowns with
+            Awards and Postseason both on, the legend was wider than the chart and the +1σ to +4σ keys were
+            cut off. The award and line-width keys are narrower now and the title is shorter; the
+            postseason line styles keep their width.</li>
+        <li><strong>Some breakdowns are drawn a little taller.</strong> The old flat labels
+            reserved a sliver of room below the lowest line, which the upright names do not need, so the
+            same lines fill more of the panel and the top players' labels move with them. On the
+            log scale 24 of the 60 charts (30 teams, two WAR sources) are stretched by 5% on average,
+            14% at most; on the linear scale four charts by under 2%.</li>
+        <li><strong>Dragging the grid no longer opens a team page.</strong> Releasing the mouse after
+            dragging the 30-team grid counted as a click on whichever team was under the pointer. A drag
+            now only moves the chart; a click still opens that team's breakdown.</li>
+        <li>A link to a particular view no longer loads the default chart first.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
+      <h2>Each season drawn across its own year</h2>
+      <div class="date">December 4, 2026</div>
+      <p>A change to how every line on both pages is drawn. No number or ranking changed.</p>
+      <ul>
+        <li><strong>A season is a rise centred on its year.</strong> Until now a season was a point on its
+            year's tick mark and the line joined the points. A player's first season with a team was therefore
+            not drawn as a rise at all (his line began where that season ended), and every later season's rise
+            was drawn across the year <em>before</em> its tick. Each season now runs from half a year before its
+            tick to half a year after it, the way a bar chart centres the 2010 bar on 2010. A line starts
+            half a year before a player's first season (at zero, unless the view begins later or he had
+            been with the team before) and ends half a year after his last: Ken Griffey Jr.'s first run
+            with the Mariners, 1989–99, is drawn from 1988.5 to 1999.5 and stops short of 2000.</li>
+        <li><strong>Award markers and postseason lines sit on the tick</strong>, in the middle of the season
+            they belong to. A marker used to sit where its season's rise ended; it is now halfway up that
+            rise.</li>
+        <li><strong>One-season stays are lines.</strong> A top-five player's one-season stint (Rickey
+            Henderson's 1998 in Oakland) had been a dot since November; it is now that season's rise, labelled
+            as before. On the team breakdowns everyone else who spent a single season with a club at a position
+            shows now too, as a short grey rise: from about 400 of them (the Rays) to about 1,400 (the
+            Cardinals) per club. A lone point had nothing to draw.</li>
+        <li><strong>Z-score widths cover first seasons.</strong> A width was drawn between two seasons, so
+            the first season of every stint had none. Larry Hisle's 1978, his first year in Milwaukee, turns
+            out to be the widest season on the Brewers' breakdown, which makes every width there above
+            the thinnest a little thinner than before (and, by Baseball-Reference WAR, adds a +4σ key to
+            that chart's legend). No other club's widths moved.</li>
+        <li><strong>Grey lines follow every season.</strong> On the team breakdowns, the grey line of a
+            player with a "best in gap years" stretch left that stretch out and cut straight across it: by
+            Baseball-Reference WAR, Matt Cain's grey line on the Giants' breakdown ran from 2007 to 2017 as
+            much as twelve wins below his real total. It now passes through every season, underneath the
+            coloured stretch. A single season as the best of a gap year, which is not highlighted, used
+            not to be drawn at all and is part of the grey line now. One of them, Jim Levey's 1933 for
+            the Browns (his total with the club had sunk to seven wins below replacement), makes the
+            Orioles' charts reach a little lower than before.</li>
+        <li><strong>No more missing z-score segments on DH panels.</strong> A team's designated hitter is
+            on its DH panel for all his seasons there, including any before 1973, when he played the field,
+            and those seasons had no pool of designated hitters to be compared with: Cecil Cooper's 1972 for
+            Boston and Ron Blomberg's 1972 for the Yankees were left out of the z-score charts. Such a season
+            is now compared with the nearest season that has a pool (here 1973).</li>
+      </ul>
+    </div>
+
+    <div class="entry">
       <h2>Positions by franchise, years away, shortened seasons</h2>
       <div class="date">December 4, 2026</div>
       <p>Four changes that came out of the second review (below). Unlike the corrections there, these change
