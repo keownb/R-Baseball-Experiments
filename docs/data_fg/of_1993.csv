@@ -71,9 +71,9 @@ LAD,mondera01,Raúl Mondesí,OF,20.4,1993,1999
 LAD,greensh01,Shawn Green,OF,18.7,2000,2004
 MIA,stantmi03,Giancarlo Stanton,OF,33.7,2010,2017
 MIA,yelicch01,Christian Yelich,OF,17.5,2013,2017
+MIA,coninje01,Jeff Conine,OF,16.7,1993,2005
 MIA,floydcl01,Cliff Floyd,OF,16.3,1997,2002
 MIA,ozunama01,Marcell Ozuna,OF,15.6,2013,2017
-MIA,sheffga01,Gary Sheffield,OF,14.4,1993,1998
 MIL,braunry02,Ryan Braun,OF,43.8,2007,2020
 MIL,yelicch01,Christian Yelich,OF,28.2,2018,2026
 MIL,jenkige01,Geoff Jenkins,OF,24.2,1998,2007
@@ -100,10 +100,10 @@ OAK,henderi01,Rickey Henderson,OF,11.7,1993,1998
 OAK,canhama01,Mark Canha,OF,10.3,2015,2021
 OAK,swishni01,Nick Swisher,OF,10,2004,2007
 PHI,abreubo01,Bobby Abreu,OF,47.2,1998,2006
-PHI,harpebr03,Bryce Harper,OF,30,2019,2026
 PHI,victosh01,Shane Victorino,OF,24.1,2005,2012
 PHI,werthja01,Jayson Werth,OF,18.1,2007,2010
 PHI,burrepa01,Pat Burrell,OF,16.8,2000,2008
+PHI,schwaky01,Kyle Schwarber,OF,14,2022,2026
 PIT,mccutan01,Andrew McCutchen,OF,47.1,2009,2025
 PIT,gilesbr02,Brian Giles,OF,28.8,1999,2003
 PIT,martest01,Starling Marte,OF,24.8,2012,2019
@@ -112,8 +112,8 @@ PIT,bayja01,Jason Bay,OF,14.5,2003,2008
 SDP,tatisfe02,Fernando Tatis Jr.,OF,32,2019,2026
 SDP,gwynnto01,Tony Gwynn,OF,20.8,1993,2001
 SDP,gilesbr02,Brian Giles,OF,18.4,2003,2009
-SDP,kleskry01,Ryan Klesko,OF,16.6,2000,2006
 SDP,myerswi01,Wil Myers,OF,13.6,2015,2022
+SDP,venabwi01,Will Venable,OF,13.3,2008,2015
 SEA,suzukic01,Ichiro Suzuki,OF,54.1,2001,2019
 SEA,griffke02,Ken Griffey Jr.,OF,47.9,1993,2010
 SEA,rodriju01,Julio Rodríguez,OF,23.8,2022,2026

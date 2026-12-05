@@ -2,7 +2,7 @@ franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
 ARI,perdoge01,Geraldo Perdomo,SS,18.7,2021,2026
 ARI,drewst01,Stephen Drew,SS,13.2,2006,2012
 ARI,ahmedni01,Nick Ahmed,SS,11.4,2014,2023
-ARI,bellja01,Jay Bell,SS,9.7,1998,2002
+ARI,batisto01,Tony Batista,SS,2.9,1998,1999
 ARI,pennicl01,Cliff Pennington,SS,2.9,2013,2015
 ATL,furcara02,Rafael Furcal,SS,21.8,2000,2005
 ATL,blausje01,Jeff Blauser,SS,20.7,1987,1997
@@ -28,7 +28,7 @@ CHW,ramiral03,Alexei Ramírez,SS,23.5,2008,2015
 CHW,guilloz01,Ozzie Guillén,SS,19.6,1985,1997
 CHW,valenjo03,José Valentín,SS,16.9,2000,2004
 CHW,anderti01,Tim Anderson,SS,16.7,2016,2023
-CHW,fletcsc01,Scott Fletcher,SS,10.5,1983,1991
+CHW,aparilu01,Luis Aparicio,SS,9.5,1969,1970
 CIN,larkiba01,Barry Larkin,SS,70.5,1986,2004
 CIN,conceda01,Dave Concepción,SS,40.1,1970,1988
 CIN,cozarza01,Zack Cozart,SS,15.7,2011,2017
@@ -56,9 +56,9 @@ HOU,everead01,Adam Everett,SS,12.4,2001,2007
 HOU,gonzama01,Marwin González,SS,12,2012,2021
 KCR,wittbo02,Bobby Witt Jr.,SS,28.7,2022,2026
 KCR,patekfr01,Freddie Patek,SS,20.5,1971,1979
-KCR,offerjo01,José Offerman,SS,9.7,1996,1998
 KCR,sanchre01,Rey Sánchez,SS,9.2,1999,2001
 KCR,washiu_01,U L Washington,SS,8.5,1977,1984
+KCR,escobal02,Alcides Escobar,SS,8.2,2011,2018
 LAA,aybarer01,Erick Aybar,SS,23,2006,2015
 LAA,simmoan01,Andrelton Simmons,SS,19.9,2016,2020
 LAA,netoza01,Zach Neto,SS,17.2,2023,2026
@@ -78,7 +78,7 @@ MIL,yountro01,Robin Yount,SS,77.4,1974,1993
 MIL,adamewi01,Willy Adames,SS,14,2021,2024
 MIL,valenjo03,José Valentín,SS,11.4,1992,1999
 MIL,hardyjj01,J.J. Hardy,SS,11,2005,2009
-MIL,hernajo01,José Hernández,SS,6.3,2000,2002
+MIL,counscr01,Craig Counsell,SS,6.8,2004,2011
 MIN,smallro02,Roy Smalley,SS,20.9,1976,1987
 MIN,gagnegr01,Greg Gagne,SS,17.9,1983,1992
 MIN,polanjo01,Jorge Polanco,SS,16.8,2014,2023
@@ -90,20 +90,20 @@ NYM,harrebu01,Bud Harrelson,SS,16,1969,1977
 NYM,cabreas01,Asdrúbal Cabrera,SS,6.7,2016,2018
 NYM,tejadru01,Rubén Tejada,SS,5,2010,2019
 NYY,jeterde01,Derek Jeter,SS,71.3,1995,2014
-NYY,rodrial01,Alex Rodriguez,SS,53.8,2004,2016
 NYY,gregodi01,Didi Gregorius,SS,14.8,2015,2019
 NYY,dentbu01,Bucky Dent,SS,12.5,1977,1982
 NYY,volpean01,Anthony Volpe,SS,9.5,2023,2026
+NYY,gallemi01,Mike Gallego,SS,8.3,1992,1994
 OAK,campabe01,Bert Campaneris,SS,35.8,1969,1976
 OAK,tejadmi01,Miguel Tejada,SS,22.1,1997,2003
+OAK,semiema01,Marcus Semien,SS,20,2015,2020
 OAK,bordimi01,Mike Bordick,SS,10.5,1990,1996
-OAK,lowrije01,Jed Lowrie,SS,9,2013,2022
 OAK,weisswa01,Walt Weiss,SS,7.4,1987,1992
 PHI,rolliji01,Jimmy Rollins,SS,47.6,2000,2014
 PHI,bowala01,Larry Bowa,SS,21.6,1970,1981
 PHI,turnetr01,Trea Turner,SS,11.6,2023,2026
-PHI,segurje01,Jean Segura,SS,8.9,2019,2022
-PHI,sosaed01,Edmundo Sosa,SS,6.8,2022,2026
+PHI,thondi01,Dickie Thon,SS,4.8,1989,1991
+PHI,aguaylu01,Luis Aguayo,SS,3.6,1980,1988
 PIT,bellja01,Jay Bell,SS,23.9,1989,1996
 PIT,wilsoja02,Jack Wilson,SS,21.3,2001,2009
 PIT,mercejo03,Jordy Mercer,SS,6.3,2012,2018
@@ -134,11 +134,11 @@ TBR,wallsta01,Taylor Walls,SS,13.4,2021,2026
 TBR,francwa01,Wander Franco,SS,11.2,2021,2023
 TBR,bartlja01,Jason Bartlett,SS,10.4,2008,2010
 TBR,adamewi01,Willy Adames,SS,7.5,2018,2021
+TEX,harrato01,Toby Harrah,SS,32.3,1969,1986
 TEX,andruel01,Elvis Andrus,SS,30.1,2009,2020
 TEX,youngmi02,Michael Young,SS,25.9,2000,2012
 TEX,rodrial01,Alex Rodriguez,SS,25.5,2001,2003
 TEX,seageco01,Corey Seager,SS,25.4,2022,2026
-TEX,francju01,Julio Franco,SS,20.2,1989,1993
 TOR,fernato01,Tony Fernández,SS,37.5,1983,2001
 TOR,bichebo01,Bo Bichette,SS,20.8,2019,2025
 TOR,scutama01,Marco Scutaro,SS,9.8,2008,2009

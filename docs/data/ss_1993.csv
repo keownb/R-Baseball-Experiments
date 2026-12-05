@@ -2,7 +2,7 @@ franchise,player_ID,name_common,primary_pos,total_WAR,first_year,last_year
 ARI,perdoge01,Geraldo Perdomo,SS,18.7,2021,2026
 ARI,drewst01,Stephen Drew,SS,13.2,2006,2012
 ARI,ahmedni01,Nick Ahmed,SS,11.4,2014,2023
-ARI,bellja01,Jay Bell,SS,9.7,1998,2002
+ARI,batisto01,Tony Batista,SS,2.9,1998,1999
 ARI,pennicl01,Cliff Pennington,SS,2.9,2013,2015
 ATL,furcara02,Rafael Furcal,SS,21.8,2000,2005
 ATL,simmoan01,Andrelton Simmons,SS,15.6,2012,2015
@@ -18,7 +18,7 @@ BOS,garcino01,Nomar Garciaparra,SS,41.2,1996,2004
 BOS,bogaexa01,Xander Bogaerts,SS,34.6,2013,2022
 BOS,valenjo02,John Valentin,SS,31.2,1993,2001
 BOS,storytr01,Trevor Story,SS,8.4,2022,2026
-BOS,fletcsc01,Scott Fletcher,SS,5.8,1993,1994
+BOS,scutama01,Marco Scutaro,SS,5.1,2010,2011
 CHC,baezja01,Javier Báez,SS,21.8,2014,2021
 CHC,swansda01,Dansby Swanson,SS,16.7,2023,2026
 CHC,russead02,Addison Russell,SS,11.7,2015,2019
@@ -33,7 +33,7 @@ CIN,larkiba01,Barry Larkin,SS,39.5,1993,2004
 CIN,cozarza01,Zack Cozart,SS,15.7,2011,2017
 CIN,delacel01,Elly De La Cruz,SS,15.1,2023,2026
 CIN,lopezfe01,Felipe López,SS,4.2,2003,2006
-CIN,aurilri01,Rich Aurilia,SS,3,2005,2006
+CIN,farmeky01,Kyle Farmer,SS,2.9,2019,2022
 CLE,vizquom01,Omar Vizquel,SS,30.2,1994,2004
 CLE,lindofr01,Francisco Lindor,SS,28.3,2015,2020
 CLE,cabreas01,Asdrúbal Cabrera,SS,20.7,2007,2014
@@ -53,12 +53,12 @@ HOU,correca01,Carlos Correa,SS,36.6,2015,2026
 HOU,penaje02,Jeremy Peña,SS,22.2,2022,2026
 HOU,everead01,Adam Everett,SS,12.4,2001,2007
 HOU,gonzama01,Marwin González,SS,12,2012,2021
-HOU,spierbi01,Bill Spiers,SS,8.2,1996,2001
+HOU,tejadmi01,Miguel Tejada,SS,3.8,2008,2009
 KCR,wittbo02,Bobby Witt Jr.,SS,28.7,2022,2026
-KCR,offerjo01,José Offerman,SS,9.7,1996,1998
 KCR,sanchre01,Rey Sánchez,SS,9.2,1999,2001
 KCR,escobal02,Alcides Escobar,SS,8.2,2011,2018
 KCR,gagnegr01,Greg Gagne,SS,6.5,1993,1995
+KCR,avilemi01,Mike Aviles,SS,5.6,2008,2011
 LAA,aybarer01,Erick Aybar,SS,23,2006,2015
 LAA,simmoan01,Andrelton Simmons,SS,19.9,2016,2020
 LAA,netoza01,Zach Neto,SS,17.2,2023,2026
@@ -77,8 +77,8 @@ MIA,hechaad01,Adeiny Hechavarría,SS,3.8,2013,2017
 MIL,adamewi01,Willy Adames,SS,14,2021,2024
 MIL,valenjo03,José Valentín,SS,11.5,1993,1999
 MIL,hardyjj01,J.J. Hardy,SS,11,2005,2009
+MIL,counscr01,Craig Counsell,SS,6.8,2004,2011
 MIL,hernajo01,José Hernández,SS,6.3,2000,2002
-MIL,segurje01,Jean Segura,SS,5.8,2012,2015
 MIN,polanjo01,Jorge Polanco,SS,16.8,2014,2023
 MIN,correca01,Carlos Correa,SS,10.5,2022,2025
 MIN,bartlja01,Jason Bartlett,SS,9,2004,2014
@@ -89,23 +89,21 @@ NYM,reyesjo01,José Reyes,SS,27.9,2003,2018
 NYM,cabreas01,Asdrúbal Cabrera,SS,6.7,2016,2018
 NYM,tejadru01,Rubén Tejada,SS,5,2010,2019
 NYM,rosaram01,Amed Rosario,SS,3.5,2017,2020
-NYM,valenjo03,José Valentín,SS,3.5,2006,2007
 NYY,jeterde01,Derek Jeter,SS,71.3,1995,2014
-NYY,rodrial01,Alex Rodriguez,SS,53.8,2004,2016
 NYY,gregodi01,Didi Gregorius,SS,14.8,2015,2019
 NYY,volpean01,Anthony Volpe,SS,9.5,2023,2026
+NYY,gallemi01,Mike Gallego,SS,6.9,1993,1994
 NYY,cabaljo01,José Caballero,SS,3.3,2025,2026
-NYY,castrst01,Starlin Castro,SS,3.3,2016,2017
 OAK,tejadmi01,Miguel Tejada,SS,22.1,1997,2003
-OAK,lowrije01,Jed Lowrie,SS,9,2013,2022
+OAK,semiema01,Marcus Semien,SS,20,2015,2020
 OAK,crosbbo01,Bobby Crosby,SS,6.8,2003,2009
 OAK,pennicl01,Cliff Pennington,SS,6.6,2008,2012
 OAK,bordimi01,Mike Bordick,SS,5.6,1993,1996
 PHI,rolliji01,Jimmy Rollins,SS,47.6,2000,2014
 PHI,turnetr01,Trea Turner,SS,11.6,2023,2026
-PHI,segurje01,Jean Segura,SS,8.9,2019,2022
-PHI,sosaed01,Edmundo Sosa,SS,6.8,2022,2026
 PHI,stockke01,Kevin Stocker,SS,3.5,1993,1997
+PHI,galvifr01,Freddy Galvis,SS,3.1,2012,2021
+PHI,crawfjp01,J.P. Crawford,SS,1.1,2017,2018
 PIT,wilsoja02,Jack Wilson,SS,21.3,2001,2009
 PIT,bellja01,Jay Bell,SS,12.7,1993,1996
 PIT,mercejo03,Jordy Mercer,SS,6.3,2012,2018
@@ -115,7 +113,7 @@ SDP,kimha01,Ha-Seong Kim,SS,15.1,2021,2024
 SDP,bogaexa01,Xander Bogaerts,SS,9.6,2023,2026
 SDP,greenkh01,Khalil Greene,SS,9.3,2003,2008
 SDP,cabreev01,Everth Cabrera,SS,6.2,2009,2014
-SDP,vazqura01,Ramón Vázquez,SS,2.7,2002,2004
+SDP,jacksda04,Damian Jackson,SS,6,1999,2005
 SEA,rodrial01,Alex Rodriguez,SS,38.1,1994,2000
 SEA,crawfjp01,J.P. Crawford,SS,21.7,2019,2026
 SEA,guillca01,Carlos Guillén,SS,9.1,1998,2003

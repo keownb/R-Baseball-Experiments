@@ -53,17 +53,17 @@ HOU,diazya02,Yainer Diaz,C,10.7,2022,2026
 HOU,castrja01,Jason Castro,C,9.2,2010,2022
 HOU,ashbyal01,Alan Ashby,C,7.9,1979,1989
 HOU,fergujo01,Joe Ferguson,C,6.2,1977,1978
-HOU,ausmubr01,Brad Ausmus,C,5,1997,2008
+HOU,johnscl01,Cliff Johnson,C,5.8,1972,1977
 KCR,perezsa02,Salvador Perez,C,35.3,2011,2026
 KCR,porteda02,Darrell Porter,C,16.8,1977,1980
 KCR,macfami01,Mike Macfarlane,C,13,1987,1998
+KCR,kirkped01,Ed Kirkpatrick,C,9.3,1969,1973
 KCR,fermifr01,Freddy Fermin,C,5.7,2022,2025
-KCR,wathajo01,John Wathan,C,5,1976,1985
 LAA,boonebo01,Bob Boone,C,12,1982,1988
+LAA,napolmi01,Mike Napoli,C,11.1,2006,2010
 LAA,parrila02,Lance Parrish,C,7.6,1989,1992
 LAA,molinbe01,Bengie Molina,C,7.4,1998,2005
 LAA,iannech01,Chris Iannetta,C,6,2012,2015
-LAA,rodriel01,Ellie Rodríguez,C,4.8,1974,1975
 LAD,camparo01,Roy Campanella,C,35.6,1948,1957
 LAD,piazzmi01,Mike Piazza,C,32,1992,1998
 LAD,sciosmi01,Mike Scioscia,C,26.1,1980,1992
@@ -75,10 +75,10 @@ MIA,redmomi01,Mike Redmond,C,5.2,1998,2004
 MIA,hicksli01,Liam Hicks,C,4,2025,2026
 MIA,loducpa01,Paul Lo Duca,C,2.5,2004,2008
 MIL,lucrojo01,Jonathan Lucroy,C,17.2,2010,2016
+MIL,surhob.01,B.J. Surhoff,C,15.4,1987,1995
 MIL,contrwi02,William Contreras,C,15.3,2023,2026
 MIL,porteda02,Darrell Porter,C,11.1,1971,1976
 MIL,nilssda01,Dave Nilsson,C,10.6,1992,1999
-MIL,moorech02,Charlie Moore,C,10.5,1973,1986
 MIN,mauerjo01,Joe Mauer,C,55.6,2004,2018
 MIN,ruelmu01,Muddy Ruel,C,19.2,1923,1930
 MIN,batteea01,Earl Battey,C,17.6,1960,1967
@@ -126,9 +126,9 @@ SFG,halleto01,Tom Haller,C,19,1961,1967
 SFG,danniha01,Harry Danning,C,14.6,1933,1942
 STL,simmote01,Ted Simmons,C,45,1968,1980
 STL,molinya01,Yadier Molina,C,41.7,2004,2022
-STL,torrejo01,Joe Torre,C,22.5,1969,1974
 STL,mccarti01,Tim McCarver,C,20.5,1959,1974
 STL,porteda02,Darrell Porter,C,11.7,1981,1985
+STL,bresnro01,Roger Bresnahan,C,10,1909,1912
 TBR,hallto02,Toby Hall,C,5.7,2000,2006
 TBR,jasojo01,John Jaso,C,4,2008,2015
 TBR,zuninmi01,Mike Zunino,C,2.6,2019,2022

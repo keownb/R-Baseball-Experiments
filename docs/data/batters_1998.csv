@@ -72,7 +72,7 @@ LAD,freemfr01,Freddie Freeman,1B,23.7,2022,2026
 MIA,stantmi03,Giancarlo Stanton,OF,35.9,2010,2017
 MIA,ramirha01,Hanley Ramírez,SS,26.9,2006,2012
 MIA,castilu01,Luis Castillo,2B,22.1,1998,2005
-MIA,cabremi01,Miguel Cabrera,1B,18.3,2003,2007
+MIA,cabremi01,Miguel Cabrera,3B,18.3,2003,2007
 MIA,yelicch01,Christian Yelich,OF,17.6,2013,2017
 MIL,braunry02,Ryan Braun,OF,47.2,2007,2020
 MIL,yelicch01,Christian Yelich,OF,27.5,2018,2026
@@ -91,7 +91,7 @@ NYM,reyesjo01,José Reyes,SS,27.9,2003,2018
 NYM,nimmobr01,Brandon Nimmo,OF,26,2016,2025
 NYY,judgeaa01,Aaron Judge,OF,64.2,2016,2026
 NYY,jeterde01,Derek Jeter,SS,63.4,1998,2014
-NYY,rodrial01,Alex Rodriguez,SS,53.8,2004,2016
+NYY,rodrial01,Alex Rodriguez,3B,53.8,2004,2016
 NYY,canoro01,Robinson Canó,2B,44.4,2005,2013
 NYY,gardnbr01,Brett Gardner,OF,44.3,2008,2021
 OAK,chaveer01,Eric Chavez,3B,35,1998,2010
@@ -102,7 +102,7 @@ OAK,tejadmi01,Miguel Tejada,SS,22.3,1998,2003
 PHI,utleych01,Chase Utley,2B,62,2003,2015
 PHI,rolliji01,Jimmy Rollins,SS,47.6,2000,2014
 PHI,abreubo01,Bobby Abreu,OF,47.2,1998,2006
-PHI,harpebr03,Bryce Harper,OF,29.2,2019,2026
+PHI,harpebr03,Bryce Harper,1B,29.2,2019,2026
 PHI,rolensc01,Scott Rolen,3B,25,1998,2002
 PIT,mccutan01,Andrew McCutchen,OF,42.6,2009,2025
 PIT,martest01,Starling Marte,OF,28.2,2012,2019
@@ -143,7 +143,7 @@ TOR,bautijo02,José Bautista,OF,38.4,2008,2017
 TOR,delgaca01,Carlos Delgado,1B,34.5,1998,2004
 TOR,wellsve01,Vernon Wells,OF,28.7,1999,2010
 TOR,guerrvl02,Vladimir Guerrero Jr.,1B,26.9,2019,2026
-TOR,encared01,Edwin Encarnación,3B,24.8,2009,2016
+TOR,encared01,Edwin Encarnación,1B,24.8,2009,2016
 WSN,zimmery01,Ryan Zimmerman,3B,40.1,2005,2021
 WSN,guerrvl01,Vladimir Guerrero,OF,33,1998,2003
 WSN,rendoan01,Anthony Rendon,3B,30.3,2013,2019

@@ -32,38 +32,23 @@ generate_team_position_plot <- function(
     team_name <- team_code
   }
   
-  # Get primary DH classification PER FRANCHISE from Lahman Appearances
-  # A player is DH for this franchise if his DH games for this team (not
-  # career-wide) exceed half his games in the field for it, i.e. more than a
-  # third of his games there were at DH. (The comment here and the About page
-  # used to say "more DH than field games", which is not what the rule does.)
-  dh_players <- ref_table("Appearances") %>%
-    mutate(franchise = lahman_franchise(teamID, yearID)) %>%
+  # Where each player is filed is decided per franchise, by the rules both chart
+  # families share (POSITIONS in franchise_war_functions.R): a batting row already
+  # carries the position its player played most for this club (primary_pos); DH
+  # and starter or reliever come from the same per-club tables the grid uses.
+  # A player is a DH for this franchise if his DH games for it exceed half his
+  # games in the field for it, i.e. more than a third of his games there were at
+  # DH. (The comment here and the About page used to say "more DH than field
+  # games", which is not what the rule does.)
+  dh_players <- club_dh_players() %>%
     filter(franchise == team_code) %>%
-    group_by(playerID) %>%
-    summarise(
-      dh_games = sum(G_dh, na.rm = TRUE),
-      field_games = sum(G_defense, na.rm = TRUE),
-      .groups = "drop"
-    ) %>%
-    filter(dh_games > field_games * 0.5) %>%
-    select(playerID, is_primary_dh = dh_games) %>%
-    mutate(is_primary_dh = TRUE)
-  
-  # Get SP vs RP classification PER TEAM from Lahman Pitching
-  # Map Lahman teamID to our franchise codes
-  pitcher_type <- ref_table("Pitching") %>%
-    mutate(franchise = lahman_franchise(teamID, yearID)) %>%
-    filter(franchise == team_code) %>%  # Only this team's data
-    group_by(playerID) %>%
-    summarise(
-      total_G = sum(G, na.rm = TRUE),
-      total_GS = sum(GS, na.rm = TRUE),
-      .groups = "drop"
-    ) %>%
-    mutate(pitcher_role = if_else(total_GS > total_G * 0.5, "SP", "RP")) %>%
+    select(playerID, is_primary_dh)
+
+  # Starter or reliever by his games for this franchise
+  pitcher_type <- club_pitcher_roles() %>%
+    filter(franchise == team_code) %>%
     select(playerID, pitcher_role)
-  
+
   # Combine batting and pitching data
   common_cols <- c("year_ID", "player_ID", "name_common", "team_ID", "WAR", "primary_pos", "player_type")
   

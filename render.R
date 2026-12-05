@@ -45,6 +45,8 @@ WAR_bat <- war_data$batting; WAR_pitch <- war_data$pitching
 common_cols <- c("year_ID", "player_ID", "name_common", "team_ID", "WAR", "player_type", "primary_pos")
 WAR_combined <- bind_rows(WAR_bat %>% select(all_of(common_cols)),
                           WAR_pitch %>% select(all_of(common_cols)))
+# The grid's pitcher views: pitching WAR plus the pitchers' own hitting (see pitcher_view_rows())
+WAR_pitchers <- pitcher_view_rows(WAR_bat, WAR_pitch)
 
 # Refuse to render from data that fails the hard checks
 validate_war_data(war_data, SRC, stop_on_failure = TRUE)
@@ -67,7 +69,7 @@ on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
 invisible(parallel::clusterEvalQ(cl, suppressPackageStartupMessages({
   source("franchise_war_functions.R"); source("team_position_breakdown.R")
 })))
-parallel::clusterExport(cl, c("WAR_bat", "WAR_pitch", "WAR_combined", "pos_year_stats", "award_data",
+parallel::clusterExport(cl, c("WAR_bat", "WAR_pitch", "WAR_combined", "WAR_pitchers", "pos_year_stats", "award_data",
                               "REF_TABLES", "WAR_SOURCE", "PLOT_WIDTH", "GRID_HEIGHT", "PLOT_DPI"))
 worker_state <- parallel::clusterCall(cl, function() {
   list(src = WAR_SOURCE, ref_null = is.null(REF_TABLES),
@@ -88,7 +90,7 @@ render_job <- function(job) {
   t0 <- Sys.time()
   out <- tryCatch({
     if (job$kind == "grid" || job$kind == "grid_csv") {
-      war_src <- switch(job$sn, batting = WAR_bat, pitching = WAR_pitch, combined = WAR_combined)
+      war_src <- switch(job$sn, batting = WAR_bat, pitching = WAR_pitchers, combined = WAR_combined)
       if (job$kind == "grid_csv") {
         p <- generate_franchise_war_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf)
         export_plot_data(p, job$fname)

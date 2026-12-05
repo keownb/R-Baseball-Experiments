@@ -28,7 +28,7 @@ p <- generate_franchise_war_plot(WAR_bat, "Position Players", start_year = 1901)
 print(p)
 
 # Pitchers
-# p <- generate_franchise_war_plot(WAR_pitch, "Pitchers", start_year = 1901)
+# p <- generate_franchise_war_plot(pitcher_view_rows(WAR_bat, WAR_pitch), "Pitchers", start_year = 1901)
 # print(p)
 
 # Combined

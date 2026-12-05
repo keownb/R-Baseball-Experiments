@@ -110,7 +110,7 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 | `pipeline_jobs.R` | Definition of every output file (eras, positions, teams, overlays) |
 | `pipeline_checks.R` | Hard data checks before rendering and output checks after |
 | `render.R` | Parallel renderer with worker verification and a manifest |
-| `franchise_war_functions.R` | Data loading, franchise mapping, grid plot, z-score pools, awards, postseason |
+| `franchise_war_functions.R` | Data loading, franchise mapping, per-club positions (shared by both pages), grid plot, z-score pools, awards, postseason |
 | `team_position_breakdown.R` | Single-team, per-position plot function |
 | `supplemental_data.R` | MLB Stats API fill-in for post-Lahman seasons; Lahman → BR id reconciliation |
 | `fangraphs_data.R` | FanGraphs WAR loader |

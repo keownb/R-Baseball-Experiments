@@ -187,8 +187,8 @@ load_fg_war_data <- function(war_bat_br, war_pitch_br) {
   bat   <- convert(bat_raw, "batter")
   pitch <- convert(pit_raw, "pitcher") %>% mutate(primary_pos = "P")
 
-  # Same primary-position rule as the BR path (most career games at a position)
-  bat <- bat %>% left_join(primary_position_table(), by = c("player_ID" = "playerID"))
+  # Same position rule as the BR path (the position played most for each club)
+  bat <- add_positions(bat)
 
   unmapped <- bind_rows(bat, pitch) %>%
     mutate(franchise = franchise_map(team_ID, year_ID)) %>%

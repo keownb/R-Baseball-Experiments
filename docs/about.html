@@ -154,14 +154,18 @@
         missed time or league-average play. The higher a line ends, the more total value that player
         delivered to that franchise. Of course this necessarily de-emphasizes the contributions of
         players who moved between teams frequently, or perhaps had one or two standout seasons.
-        That is by design.
+        That is by design. On the grid, a thin dotted line carries a player's total across
+        seasons in which he did not play for the franchise (another team, military service,
+        a year lost to injury), and his line picks up again the year he came back.
       </p>
       <p>
         <strong>Z-Score Line Width:</strong> When enabled, line thickness encodes how exceptional a
         player's WAR was <em>relative to their position and era</em>. For each position and year,
         we compute the mean and standard deviation of WAR among qualified players at that position
         (≥60 games for fielders, ≥30 for DH/RP, ≥15 GS for SP). The positional mean is smoothed
-        with a 3-year rolling average to reduce year-to-year noise; the standard deviation is left
+        with a 3-year rolling average to reduce year-to-year noise (a neighbouring season of a
+        different length, such as the 60-game 2020 season, is first scaled to the same number of
+        games); the standard deviation is left
         unsmoothed to preserve actual within-year variance. The width represents how many standard
         deviations above the mean a player's season was. Thicker lines = more dominant seasons
         compared to peers at the same position.
@@ -229,13 +233,16 @@
         separately, and cumulative WAR is tracked independently per franchise.
       </p>
       <p>
-        Each player is assigned a single primary position based on where they played the
-        most career games. Outfield positions (LF, CF, RF) are consolidated into OF.
+        Each player is assigned a primary position <em>for each franchise</em>, based on where
+        they played the most games for that team: Alex Rodriguez is a shortstop for the Mariners
+        and Rangers and a third baseman for the Yankees. (A player who never took the field for
+        a team, a DH or pinch-hitter there, keeps the position he played most in his career.)
+        Outfield positions (LF, CF, RF) are consolidated into OF.
         Pitchers are classified as SP or RP based on whether games started exceed
-        50% of total games: <em>for that franchise</em> in the team breakdowns, over the whole
-        career in the grid. In team breakdowns, DH is assigned per-franchise (a player counts as
+        50% of total games <em>for that franchise</em>, and a pitcher's own hitting counts
+        toward his line. In team breakdowns, DH is assigned per-franchise (a player counts as
         a DH for a team if more than a third of his games there, DH and fielding combined,
-        were at DH).
+        were at DH); the grid has no DH view and keeps those players at their fielding position.
         Two-way players are split by what they did: in the team breakdowns a player's batting
         WAR goes on his position's panel (DH for Ohtani) and his pitching WAR on the SP/RP
         panels, while the grid's All Players view adds the two together.
@@ -250,7 +257,7 @@
       </p>
       <p>Known issues and possible quibbles:</p>
       <ul style="margin: 8px 0 0 24px; color: #c0c0d0; line-height: 1.7;">
-        <li>Position categorization is somewhat fraught — we assign each player to the position where they logged the most career games.</li>
+        <li>Position categorization is somewhat fraught — we assign each player to the position where they logged the most games for that franchise.</li>
         <li>NL teams show a DH facet in the team breakdown. This reflects interleague play (1997–2019),
             the COVID-era universal DH (2020), and the permanent universal DH (2022–present). Pre-2022
             DH data for NL teams is sparse by nature.</li>

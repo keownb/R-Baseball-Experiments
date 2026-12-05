@@ -15,10 +15,10 @@ BAL,rutscad01,Adley Rutschman,C,16.8,2022,2026
 BAL,hernara02,Ramón Hernández,C,7.3,2006,2008
 BAL,lopezja01,Javy López,C,7,2004,2006
 BOS,varitja01,Jason Varitek,C,24.2,1997,2011
-BOS,stanlmi02,Mike Stanley,C,6.9,1996,2000
 BOS,vazquch01,Christian Vázquez,C,6.9,2014,2022
 BOS,saltaja01,Jarrod Saltalamacchia,C,5.2,2010,2013
 BOS,martivi01,Víctor Martínez,C,4.9,2009,2010
+BOS,wongco01,Connor Wong,C,4.2,2021,2026
 CHC,contrwi01,Willson Contreras,C,20.5,2016,2022
 CHC,sotoge01,Geovany Soto,C,9.4,2005,2012
 CHC,wilkiri01,Rick Wilkins,C,9,1993,1995
@@ -47,8 +47,8 @@ COL,wolteto01,Tony Wolters,C,2.1,2016,2020
 DET,rodriiv01,Iván Rodríguez,C,14.2,2004,2008
 DET,avilaal01,Alex Avila,C,12.7,2009,2017
 DET,ausmubr01,Brad Ausmus,C,7.6,1996,2000
-DET,martivi01,Víctor Martínez,C,7.6,2011,2018
 DET,dingldi01,Dillon Dingler,C,7,2024,2026
+DET,tettlmi01,Mickey Tettleton,C,4.3,1993,1994
 HOU,diazya02,Yainer Diaz,C,10.7,2022,2026
 HOU,castrja01,Jason Castro,C,9.2,2010,2022
 HOU,ausmubr01,Brad Ausmus,C,5,1997,2008
@@ -59,11 +59,11 @@ KCR,macfami01,Mike Macfarlane,C,7.2,1993,1998
 KCR,fermifr01,Freddy Fermin,C,5.7,2022,2025
 KCR,jenseca01,Carter Jensen,C,4,2025,2026
 KCR,olivomi01,Miguel Olivo,C,2.1,2008,2009
+LAA,napolmi01,Mike Napoli,C,11.1,2006,2010
 LAA,molinbe01,Bengie Molina,C,7.4,1998,2005
 LAA,iannech01,Chris Iannetta,C,6,2012,2015
 LAA,ohopplo01,Logan O'Hoppe,C,2.2,2022,2026
 LAA,congeha01,Hank Conger,C,2.1,2010,2014
-LAA,maldoma01,Martín Maldonado,C,1.9,2017,2018
 LAD,piazzmi01,Mike Piazza,C,31.8,1993,1998
 LAD,smithwi05,Will Smith,C,24.5,2019,2026
 LAD,martiru01,Russell Martin,C,16.5,2006,2019
@@ -78,7 +78,7 @@ MIL,lucrojo01,Jonathan Lucroy,C,17.2,2010,2016
 MIL,contrwi02,William Contreras,C,15.3,2023,2026
 MIL,nilssda01,Dave Nilsson,C,9.6,1993,1999
 MIL,pinama01,Manny Piña,C,6.5,2016,2021
-MIL,maldoma01,Martín Maldonado,C,3.1,2011,2016
+MIL,surhob.01,B.J. Surhoff,C,5.5,1993,1995
 MIN,mauerjo01,Joe Mauer,C,55.6,2004,2018
 MIN,jeffery01,Ryan Jeffers,C,11.2,2020,2026
 MIN,pierza.01,A.J. Pierzynski,C,9.5,1998,2003
@@ -138,7 +138,7 @@ TEX,rodriiv01,Iván Rodríguez,C,47,1993,2009
 TEX,chiriro01,Robinson Chirinos,C,8.5,2013,2020
 TEX,heimjo01,Jonah Heim,C,7.1,2021,2025
 TEX,lairdge01,Gerald Laird,C,5.8,2003,2008
-TEX,tettlmi01,Mickey Tettleton,C,3.1,1995,1997
+TEX,barajro01,Rod Barajas,C,3,2004,2006
 TOR,kirkal01,Alejandro Kirk,C,12.8,2020,2026
 TOR,zaungr01,Gregg Zaun,C,10.7,2004,2008
 TOR,janseda01,Danny Jansen,C,8.6,2018,2024

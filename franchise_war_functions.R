@@ -228,19 +228,109 @@ if (!exists("WAR_SOURCE", inherits = FALSE)) WAR_SOURCE <- "br"
 war_source_label <- function() if (identical(WAR_SOURCE, "fg")) "FanGraphs" else "Baseball Reference"
 war_source_suffix <- function() if (identical(WAR_SOURCE, "fg")) "_fg" else ""
 
-# Primary position per player: the fielding position with the most career games.
+# =============================================================================
+# POSITIONS - decided per club, by one set of rules for both chart families
+# =============================================================================
+#
+# A player is filed under the position he played most FOR THAT FRANCHISE: Alex
+# Rodriguez is a shortstop on the Mariners' and Rangers' charts and a third baseman
+# on the Yankees', Rod Carew a second baseman for the Twins and a first baseman for
+# the Angels. The same goes for starter or reliever (Dennis Eckersley started for
+# Boston, Cleveland and the Cubs and closed for Oakland) and for DH. The grid and
+# the team breakdowns both take their answers from the tables below, so the two
+# pages cannot disagree about where a player belongs.
+FIELDING_POSITIONS <- c("P", "C", "1B", "2B", "3B", "SS", "OF", "LF", "CF", "RF")
+
+# Career position: the fielding position with the most career games. Used when a
+# player never took the field for a club (a DH or pinch-hitter there).
 # The Fielding table has no DH rows, so a player who never took the field anywhere
 # has no position: he is left off the team breakdowns and would read "(NA)" on the
 # grid. To date that is 15 players with a handful of games each (-1.5 WAR combined);
 # validate_war_data() stops the build if one with real playing time ever appears.
 primary_position_table <- function() {
   ref_table("Fielding") %>%
+    filter(POS %in% FIELDING_POSITIONS) %>%
     group_by(playerID, POS) %>%
     summarise(games = sum(G), .groups = "drop") %>%
     group_by(playerID) %>%
     slice_max(order_by = games, n = 1, with_ties = FALSE) %>%
     ungroup() %>%
     select(playerID, primary_pos = POS)
+}
+
+# Position per club: the fielding position with the most games for that franchise.
+# Equal games at two positions go to the career position if it is one of them.
+club_position_table <- function() {
+  ref_table("Fielding") %>%
+    filter(POS %in% FIELDING_POSITIONS) %>%
+    mutate(franchise = lahman_franchise(teamID, yearID)) %>%
+    filter(!is.na(franchise)) %>%
+    group_by(playerID, franchise, POS) %>%
+    summarise(games = sum(G), .groups = "drop") %>%
+    left_join(primary_position_table(), by = "playerID") %>%
+    group_by(playerID, franchise) %>%
+    arrange(desc(games), desc(POS == primary_pos), POS, .by_group = TRUE) %>%
+    slice(1) %>%
+    ungroup() %>%
+    select(playerID, franchise, club_pos = POS)
+}
+
+# Starter or reliever per club: a starter if he started more than half his games
+# for that franchise.
+club_pitcher_roles <- function() {
+  ref_table("Pitching") %>%
+    mutate(franchise = lahman_franchise(teamID, yearID)) %>%
+    filter(!is.na(franchise)) %>%
+    group_by(playerID, franchise) %>%
+    summarise(
+      total_G = sum(G, na.rm = TRUE),
+      total_GS = sum(GS, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    mutate(pitcher_role = if_else(total_GS > total_G * 0.5, "SP", "RP")) %>%
+    select(playerID, franchise, pitcher_role)
+}
+
+# DH per club: his DH games for that franchise exceed half his games in the field
+# for it, i.e. more than a third of his games there were at DH.
+club_dh_players <- function() {
+  ref_table("Appearances") %>%
+    mutate(franchise = lahman_franchise(teamID, yearID)) %>%
+    filter(!is.na(franchise)) %>%
+    group_by(playerID, franchise) %>%
+    summarise(
+      dh_games = sum(G_dh, na.rm = TRUE),
+      field_games = sum(G_defense, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    filter(dh_games > field_games * 0.5) %>%
+    transmute(playerID, franchise, is_primary_dh = TRUE)
+}
+
+# Give every batting row the position its player is filed under for that row's club
+# (primary_pos), falling back on his career position (kept as career_pos).
+add_positions <- function(war_batting) {
+  war_batting %>%
+    left_join(primary_position_table() %>% rename(career_pos = primary_pos),
+              by = c("player_ID" = "playerID")) %>%
+    mutate(pos_franchise = franchise_map(team_ID, year_ID)) %>%
+    left_join(club_position_table(), by = c("player_ID" = "playerID", "pos_franchise" = "franchise")) %>%
+    mutate(primary_pos = coalesce(club_pos, career_pos)) %>%
+    select(-pos_franchise, -club_pos)
+}
+
+# Rows for the pitcher views of the grid: the pitching feed, plus the batting-feed
+# rows of the players filed as pitchers for that club. A pitcher's own hitting counts
+# toward his total (Walter Johnson's is worth 13 wins), exactly as on the SP and RP
+# panels of the team breakdowns. A two-way player who is a DH for the club keeps his
+# batting on the position-player side there, and so here (Shohei Ohtani).
+pitcher_view_rows <- function(war_batting, war_pitching) {
+  cols <- c("year_ID", "player_ID", "name_common", "team_ID", "WAR", "player_type", "primary_pos")
+  own_hitting <- war_batting %>%
+    filter(primary_pos == "P") %>%
+    mutate(franchise = franchise_map(team_ID, year_ID)) %>%
+    anti_join(club_dh_players(), by = c("player_ID" = "playerID", "franchise"))
+  bind_rows(war_pitching %>% select(all_of(cols)), own_hitting %>% select(all_of(cols)))
 }
 
 load_war_data <- function(refresh = FALSE, source = c("br", "fg")) {
@@ -259,8 +349,7 @@ load_war_data <- function(refresh = FALSE, source = c("br", "fg")) {
   # Lahman tables, extended with MLB Stats API data for seasons Lahman lacks.
   REF_TABLES <<- load_reference_tables(WAR_bat, WAR_pitch, refresh = refresh)
 
-  WAR_bat <- WAR_bat %>%
-    left_join(primary_position_table(), by = c("player_ID" = "playerID"))
+  WAR_bat <- add_positions(WAR_bat)
 
   message(sprintf("Data loaded: seasons %d-%d.", min(WAR_bat$year_ID), max(WAR_bat$year_ID)))
 
@@ -285,57 +374,60 @@ generate_franchise_war_plot <- function(
     show_postseason = FALSE
 ) {
   
- # For SP/RP filtering, we need to classify pitchers first
+  war_data <- war_data %>% mutate(franchise = franchise_map(team_ID, year_ID))
+
+  # Position filter. Every rule is per club (see POSITIONS above): starter or
+  # reliever by his games for that franchise, exactly as on the team breakdowns
+  # (which also file a pitcher with no pitching record for the club as a starter).
   if (!is.null(position_filter) && position_filter %in% c("SP", "RP")) {
-    pitcher_type <- ref_table("Pitching") %>%
-      group_by(playerID) %>%
-      summarise(
-        total_G = sum(G, na.rm = TRUE),
-        total_GS = sum(GS, na.rm = TRUE),
-        .groups = "drop"
-      ) %>%
-      mutate(pitcher_role = if_else(total_GS > total_G * 0.5, "SP", "RP")) %>%
-      select(playerID, pitcher_role)
-    
     war_data <- war_data %>%
-      left_join(pitcher_type, by = c("player_ID" = "playerID")) %>%
-      filter(pitcher_role == position_filter)
-    
+      left_join(club_pitcher_roles(), by = c("player_ID" = "playerID", "franchise")) %>%
+      filter(coalesce(pitcher_role, "SP") == position_filter)
+
     player_type_label <- paste0(player_type_label, " (", position_filter, ")")
   } else if (!is.null(position_filter)) {
     war_data <- war_data %>% filter(primary_pos == position_filter)
     player_type_label <- paste0(player_type_label, " (", position_filter, ")")
   }
-  
-  # Determine primary position per player
+
+  # The position shown beside a player's name (unfiltered views) and in the exported
+  # table: per club, the one that carries most of his WAR there (his batting rows
+  # carry his fielding position for the club, his pitching rows "P")
   player_positions <- war_data %>%
-    filter(!is.na(WAR)) %>%
-    group_by(player_ID, primary_pos) %>%
+    filter(!is.na(WAR), !is.na(franchise)) %>%
+    group_by(player_ID, franchise, primary_pos) %>%
     summarise(pos_WAR = sum(WAR, na.rm = TRUE), .groups = "drop") %>%
-    group_by(player_ID) %>%
+    group_by(player_ID, franchise) %>%
     slice_max(pos_WAR, n = 1, with_ties = FALSE) %>%
-    select(player_ID, primary_pos)
-  
+    ungroup() %>%
+    select(player_ID, franchise, primary_pos)
+
   WAR_clean <- war_data %>%
-    mutate(franchise = franchise_map(team_ID, year_ID)) %>%
     filter(!is.na(franchise), !is.na(WAR)) %>%
     group_by(player_ID, name_common, franchise, year_ID) %>%
     summarise(WAR = sum(WAR, na.rm = TRUE), .groups = "drop") %>%
-    left_join(player_positions, by = "player_ID") %>%
+    left_join(player_positions, by = c("player_ID", "franchise")) %>%
     left_join(divisions, by = "franchise") %>%
     mutate(division_full = paste(league, division))
-  
+
   # Cumulative WAR runs over a player's whole time with the franchise. An era view
   # (start_year > 1901) shows the same lines from start_year on, so a player who
   # arrived earlier carries his previous WAR into the era; only the top-5 ranking
   # and the exported table are limited to the era's seasons.
+  # A player who skipped one or more seasons with the club (another team, military
+  # service) has returned: prev_year and prev_cumWAR say where his line stood when
+  # he left, and each unbroken run of seasons is its own stint.
   WAR_cum <- WAR_clean %>%
     group_by(player_ID, franchise) %>%
     arrange(year_ID) %>%
     mutate(
       cumWAR_franchise = cumsum(WAR),
       totalWAR_franchise = sum(WAR),
-      max_year = max(year_ID)
+      max_year = max(year_ID),
+      prev_year = lag(year_ID),
+      prev_cumWAR = lag(cumWAR_franchise),
+      returned = !is.na(prev_year) & year_ID - prev_year > 1,
+      stint_id = paste(player_ID, franchise, cumsum(returned))
     ) %>%
     ungroup()
   
@@ -394,35 +486,43 @@ generate_franchise_war_plot <- function(
     if (!is.null(zscore_pos)) {
       pos_stats_filtered <- pos_year_stats %>% filter(position == zscore_pos)
       
+      # One segment per season, ending at that season's point and as wide as its
+      # z-score. It starts at the previous season's point, or one year back when the
+      # player is returning after years away (see the dotted connector below). The
+      # first season of an era view has no segment: the lines start at start_year.
       top_segments <- plot_data %>%
         filter(is_top) %>%
         left_join(pos_stats_filtered, by = c("year_ID")) %>%
         mutate(
           war_zscore = (WAR - mean_WAR) / sd_WAR,
-          war_zscore_clamped = pmin(pmax(war_zscore, 0), 4)
+          width_z = pmin(pmax(war_zscore, 0), 4),
+          seg_year = if_else(returned, year_ID - 1, prev_year)
         ) %>%
-        group_by(player_ID, franchise) %>%
-        arrange(year_ID) %>%
-        mutate(
-          next_year = lead(year_ID),
-          next_cumWAR = lead(cumWAR_franchise),
-          width_z = lead(war_zscore_clamped)
-        ) %>%
-        filter(!is.na(next_year), !is.na(width_z)) %>%
-        ungroup()
+        filter(!is.na(prev_year), year_ID > start_year, !is.na(width_z))
     }
   }
-  
+
   # --- Build the plot ---
   top_plot_data <- filter(plot_data, is_top)
-  
+
+  # Years away from the club. The line stops at the last season before the player
+  # left; a thin dotted line carries his total, flat, across the seasons he was gone;
+  # and the season he came back is drawn as its own rise over the year before its
+  # point, like every other season's. (One straight line from the season he left to
+  # the season he returned, as drawn before December 2026, spread the return season's
+  # WAR over the years he was not there.) An era view shows only what falls inside it.
+  returns <- top_plot_data %>%
+    filter(returned, year_ID > start_year) %>%
+    mutate(away_from = pmax(prev_year, start_year))
+  away <- returns %>% filter(away_from < year_ID - 1)
+
   p <- ggplot(top_plot_data, aes(x = year_ID, y = cumWAR_franchise))
-  
+
   if (!is.null(top_segments) && nrow(top_segments) > 0) {
     p <- p + geom_segment(
       data = top_segments,
-      aes(x = year_ID, xend = next_year,
-          y = cumWAR_franchise, yend = next_cumWAR,
+      aes(x = seg_year, xend = year_ID,
+          y = prev_cumWAR, yend = cumWAR_franchise,
           linewidth = width_z, color = franchise),
       lineend = "round", linejoin = "round"
     ) +
@@ -436,8 +536,22 @@ generate_franchise_war_plot <- function(
   } else {
     p <- p + geom_line(
       data = top_plot_data,
-      aes(group = player_ID, color = franchise),
+      aes(group = stint_id, color = franchise),
       linewidth = 1
+    )
+  }
+  if (nrow(away) > 0) {
+    p <- p + geom_segment(
+      data = away,
+      aes(x = away_from, xend = year_ID - 1, y = prev_cumWAR, yend = prev_cumWAR, color = franchise),
+      linewidth = 0.45, linetype = "12"
+    )
+  }
+  if (nrow(returns) > 0 && (is.null(top_segments) || nrow(top_segments) == 0)) {
+    p <- p + geom_segment(
+      data = returns,
+      aes(x = year_ID - 1, xend = year_ID, y = prev_cumWAR, yend = cumWAR_franchise, color = franchise),
+      linewidth = 1, lineend = "round"
     )
   }
   
@@ -698,10 +812,11 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
   played <- ref_table("Pitching") %>%
     group_by(yearID, teamID) %>% summarise(team_GS = sum(GS, na.rm = TRUE), .groups = "drop") %>%
     group_by(yearID) %>% summarise(played_G = max(team_GS), .groups = "drop")
+  season_scale <- full_join(schedule, played, by = "yearID") %>%
+    transmute(yearID, scale = coalesce(sched_G, played_G, 162) / 162)
   pos_games <- pos_games %>%
-    left_join(schedule, by = "yearID") %>%
-    left_join(played, by = "yearID") %>%
-    mutate(scale = coalesce(sched_G, played_G, 162) / 162)
+    left_join(season_scale, by = "yearID") %>%
+    mutate(scale = coalesce(scale, 1))
   qualified <- pos_games %>%
     filter(
       (position %in% c("C", "1B", "2B", "SS", "3B", "OF") & games >= 60 * scale) |
@@ -758,15 +873,30 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
   # boundaries instead of double-counting edge values.
   # For pools with fewer than 8 qualified players, SD is replaced with the floor
   # since the sample variance from tiny pools is unreliable.
+  #
+  # A season is averaged with its neighbours at its own length. WAR adds up with
+  # games played, so the mean of a neighbouring season that was longer or shorter
+  # (a strike, a war, the 60-game 2020 season, a change of schedule) is first
+  # scaled to this season's number of games. Averaged as they stood, 2020 was held
+  # to a mean that was two-thirds full seasons (1.32 WAR for outfielders against
+  # 0.62 in 2020 itself), and 2019 and 2021 to one pulled down by 2020.
+  # Two seasons count as the same length when the most games any club played are
+  # within 3% of each other: under one schedule that number moves by a few games
+  # from year to year (replayed ties, tie-breakers: 162 to 165 in full seasons
+  # since 1961), while the smallest real shortening, the 1972 strike, is 3.8%.
   MIN_POOL_SIZE <- 8
+  SAME_LENGTH <- 0.03
+  to_length <- function(from, to) { r <- to / from; if_else(abs(r - 1) > SAME_LENGTH, r, 1) }
   pos_year_stats <- pos_year_raw %>%
+    left_join(season_scale, by = "yearID") %>%
+    mutate(scale = coalesce(scale, 1)) %>%
     group_by(position) %>%
     arrange(yearID) %>%
     mutate(
       prev_year = lag(yearID),
       next_year = lead(yearID),
-      prev_mean = lag(mean_WAR),
-      next_mean = lead(mean_WAR),
+      prev_mean = lag(mean_WAR) * to_length(lag(scale), scale),
+      next_mean = lead(mean_WAR) * to_length(lead(scale), scale),
       # Only include neighbors if they are exactly 1 year away
       has_prev = !is.na(prev_year) & (yearID - prev_year == 1),
       has_next = !is.na(next_year) & (next_year - yearID == 1),
@@ -781,18 +911,23 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
     ) %>%
     select(-prev_year, -next_year, -prev_mean, -next_mean, -has_prev, -has_next) %>%
     ungroup() %>%
-    mutate(sd_WAR = pmax(coalesce(sd_WAR, 0), 0.5)) %>%
+    mutate(sd_WAR = pmax(coalesce(sd_WAR, 0), 0.5), donor_scale = scale) %>%
+    select(-scale) %>%
     rename(year_ID = yearID)
 
   # Every position gets a row for every season in its range (a season with no
-  # qualified pool borrows the nearest season's stats) so no line segment is
-  # ever dropped for want of a comparison pool.
+  # qualified pool borrows the nearest season's stats, its mean scaled to the
+  # borrowing season's length) so no line segment is ever dropped for want of a
+  # comparison pool.
   pos_year_stats <- pos_year_stats %>%
     group_by(position) %>%
     tidyr::complete(year_ID = seq(min(year_ID), max(year_ID))) %>%
     arrange(year_ID, .by_group = TRUE) %>%
-    tidyr::fill(mean_WAR, sd_WAR, n_players, .direction = "downup") %>%
-    ungroup()
+    tidyr::fill(mean_WAR, sd_WAR, n_players, donor_scale, .direction = "downup") %>%
+    ungroup() %>%
+    left_join(season_scale, by = c("year_ID" = "yearID")) %>%
+    mutate(mean_WAR = mean_WAR * to_length(donor_scale, coalesce(scale, 1))) %>%
+    select(-donor_scale, -scale)
 
   message(sprintf("  %d position-years computed (3-yr rolling mean, qualified pools)",
                   nrow(pos_year_stats)))
