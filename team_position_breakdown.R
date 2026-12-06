@@ -12,6 +12,8 @@ source("franchise_war_functions.R")
 # TEAM POSITION BREAKDOWN FUNCTION
 # =============================================================================
 
+GREY_ONE_SEASON_STAYS <- FALSE     # TRUE draws the single-season stays of players outside the top five too
+
 generate_team_position_plot <- function(
     war_batting,
     war_pitching, 
@@ -147,8 +149,9 @@ generate_team_position_plot <- function(
     mutate(is_best_ghost = replace_na(is_best_ghost, FALSE))
   
   # A "best ghost" line covers only consecutive seasons in which the player was
-  # the best non-top player; a single such season is not highlighted (it is drawn
-  # as part of his grey line, like any other season).
+  # the best non-top player; a single such season is not highlighted (it is part
+  # of his grey line if his stay was two seasons or more, and not drawn if it was
+  # the only one).
   ghost_runs <- team_cum %>%
     filter(is_best_ghost) %>%
     group_by(position, player_ID) %>%
@@ -236,16 +239,24 @@ generate_team_position_plot <- function(
   # Create the plot. Every line is drawn season by season, each season a rise
   # across its own year (season_path(); see SEASONS ON THE YEAR AXIS in
   # franchise_war_functions.R).
-  # Players outside the top five: one thin grey line per unbroken run of seasons,
-  # through every season of the run. A stretch in which the player was the best
-  # in gap years is drawn over it in colour below. (Until December 2026 the grey
-  # line left those seasons out and cut straight across them.)
+  # Players outside the top five: one thin grey line per unbroken run of two or
+  # more seasons, through every season of the run. A stretch in which the player
+  # was the best in gap years is drawn over it in colour below. (Until December
+  # 2026 the grey line left those seasons out and cut straight across them.)
+  # A stay of a single season is not drawn, as it never was while a season was a
+  # point: there are 400 to 1,400 of them per club, and as rises along the zero
+  # line they did nothing but thicken it (they were drawn for one day, in the
+  # build of December 4, 2026). The y axis still reaches as far as the lowest and
+  # highest of those seasons (expand_limits), as it did that day, so that taking
+  # them out moved nothing else on any chart.
+  grey_stints <- team_cum %>% filter(!is_top) %>% group_by(stint_id) %>% filter(n() >= 2 | GREY_ONE_SEASON_STAYS) %>% ungroup()
   p <- ggplot(team_cum, aes(x = year_ID, y = cumWAR)) +
     geom_line(
-      data = season_path(filter(team_cum, !is_top), "stint_id", "cumWAR"),
+      data = season_path(grey_stints, "stint_id", "cumWAR"),
       aes(x = px, y = py, group = stint_id),
       color = "gray75", linewidth = 0.3, alpha = 0.5
-    )
+    ) +
+    expand_limits(y = range(c(team_cum$cumWAR, team_cum$cumWAR - team_cum$WAR)))
   
   # Postseason vertical lines
   if (show_postseason && !is.null(postseason_data) && nrow(postseason_data) > 0) {
@@ -259,7 +270,7 @@ generate_team_position_plot <- function(
   }
   
   # Best ghost lines: only runs of 2+ consecutive seasons, as the legend says.
-  # A single-season best is not highlighted (it stays part of the grey line).
+  # A single-season best is not highlighted (see ghost_runs above).
   # The line layers appear in the colour legend only; with show.legend = TRUE
   # they were also drawn through every postseason and award key.
   LINE_LEGEND <- c(colour = TRUE, linetype = FALSE, shape = FALSE, size = FALSE, fill = FALSE, linewidth = FALSE)
@@ -327,7 +338,7 @@ generate_team_position_plot <- function(
   # 5% of room at each end. The y axis reaches from the lowest point drawn to the
   # highest, and the nudged label positions count as points (on the log scale two
   # axis units are a good part of the panel's height).
-  drawn_y <- c(team_cum$cumWAR, team_cum$cumWAR - team_cum$WAR)
+  drawn_y <- c(team_cum$cumWAR, team_cum$cumWAR - team_cum$WAR)     # every season of every player (see expand_limits above)
   axis_lo <- min(y_tr(drawn_y), na.rm = TRUE)
   axis_hi <- max(c(y_tr(drawn_y), y_tr(top_labels$ly) + TOP_NUDGE), na.rm = TRUE)
   y_per_pt <- (axis_hi - axis_lo) * 1.1 / 176                               # axis units per point

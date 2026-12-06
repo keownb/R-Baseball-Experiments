@@ -124,6 +124,32 @@ expected_files <- function(src, root = "docs", ext = "svg") {
          function(j) j$fname, character(1))
 }
 
+# Until December 2026 every overlay combination of a chart was a file of its own:
+# {name}_awards.svg, {name}_postseason.svg and {name}_all.svg beside {name}.svg. Those
+# addresses answer with a redirect to the one file that now holds every overlay, so a
+# link or an embedded image from before still shows the chart. Cloudflare reads the
+# rules from docs/_redirects when the site is deployed (it does not serve the file
+# itself); the output check compares that file with these lines.
+OLD_OVERLAY_SUFFIXES <- c("_awards", "_postseason", "_all")
+old_chart_redirects <- function(sources = WAR_SOURCES) {
+  lines <- character(0)
+  for (src in sources) for (j in c(grid_jobs(src, ""), breakdown_jobs(src, ""))) {
+    if (!grepl("\\.svg$", j$fname)) next
+    lines <- c(lines, sprintf("%s%s.svg %s 301", sub("\\.svg$", "", j$fname), OLD_OVERLAY_SUFFIXES, j$fname))
+  }
+  c("# Old chart addresses (one file per overlay combination, until December 2026) -> the chart",
+    "# that now holds every overlay. Written by write_old_chart_redirects() in pipeline_jobs.R.",
+    lines)
+}
+write_old_chart_redirects <- function(root = "docs") writeLines(old_chart_redirects(), file.path(root, "_redirects"))
+
+# Files the pages load that no render writes: they are kept in docs/ and deployed with
+# it. The zoom library (Panzoom 4.5.1, MIT licence) came from a CDN until December 2026;
+# the site now serves its own copy, so the chart pages run no script from another host.
+# Path under docs/ = md5 of the file as published (@panzoom/panzoom 4.5.1,
+# dist/panzoom.min.js, 10025 bytes); the output check compares it.
+SITE_LIBRARIES <- c("vendor/panzoom-4.5.1.min.js" = "5773530d60f9e70e51f41ae108cb78a5")
+
 # Path of the per-run manifest written by render.R and read by the validator
 manifest_path <- function(kind, src, root = "docs") {
   file.path(root, "build", sprintf("manifest_%s_%s.json", kind, src))

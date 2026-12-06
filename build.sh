@@ -108,8 +108,9 @@ if [ "$DEPLOY" = 1 ]; then
   # What the live check will compare, chosen before anything is deployed: the pages, and
   # for every source in this build two fixed charts plus three picked at random (so a
   # FanGraphs-only build is checked against FanGraphs files, and repeated deploys sample
-  # different charts). HTML is served extensionless (/war_explorer); assets by exact path.
-  files="war_explorer.html team_breakdown.html index.html about.html changelog.html"
+  # different charts), and the zoom library the pages load from this site. HTML is served
+  # extensionless (/war_explorer); assets by exact path.
+  files="war_explorer.html team_breakdown.html index.html about.html changelog.html vendor/panzoom-4.5.1.min.js"
   for s in $SOURCES; do
     sfx=""; [ "$s" = fg ] && sfx="_fg"
     files="$files plots$sfx/all_1901.svg team_breakdowns$sfx/MIL_linear_const.svg"
@@ -133,12 +134,15 @@ if [ "$DEPLOY" = 1 ]; then
       got=$(curl -fsSL "$url?nocache=$STAMP-$attempt" 2>/dev/null | shasum -a 256 | cut -d' ' -f1) || got="unreachable"
       [ "$want" = "$got" ] || bad="$bad $f"
     done
+    # ...and an address from before the overlays were layers still leads to its chart (docs/_redirects)
+    rd=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE/plots/all_1901_all.svg" 2>/dev/null) || rd="unreachable"
+    case "$rd" in "301 "*"/plots/all_1901.svg") ;; *) bad="$bad old-chart-address(answers:$rd)" ;; esac
     [ -z "$bad" ] && break
     log "live site does not match docs/ yet (attempt $attempt of 6):$bad"
     [ "$attempt" = 6 ] || sleep 20
   done
   [ -z "$bad" ] || { log "LIVE CHECK FAILED: the live site differs from docs/ for:$bad"; exit 1; }
-  log "live site verified: build.json and $(echo $files | wc -w | tr -d ' ') files match docs/"
+  log "live site verified: build.json and $(echo $files | wc -w | tr -d ' ') files match docs/, and an old chart address redirects"
 else
   log "step 7/7  not deploying (pass --deploy)"
 fi

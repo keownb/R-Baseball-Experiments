@@ -415,7 +415,47 @@ season_mid_y <- function(y0, y1, log_scale = FALSE) {
 # Nothing else in the file changes: with the marks' lines taken out, the file is
 # byte for byte what ggplot writes without them. wrap_svg_layers() checks what it
 # can see of that (pairs match, nothing is left over) and stops otherwise.
+#
+# The legends follow their layers. Each legend in the row above the panels (Awards,
+# Postseason, the line-width legend) becomes a group too: <g class='lgd lgd-awards'
+# data-x=... data-w=...>, where data-x is the legend's left edge and data-w the
+# distance to the next legend's. A page that switches a layer off hides its legend
+# and moves the legends to its right left by its data-w, which is exactly where
+# ggplot puts them when that legend is not drawn (the row is laid out from the left).
+# Until this was added the legend listed Awards and Postseason whether or not they
+# were switched on.
 SWITCHABLE_LAYERS <- c(awards = "#FE01A", postseason = "#FE01B", names = "#FE01C")
+LEGEND_GROUPS <- c(awards = "^Awards$", postseason = "^Postseason$", width = "^Positional Dominance")
+
+# The legends of a drawn chart as groups. x: the lines of the file. svglite writes a
+# legend as its title, then its keys, then its labels, on consecutive lines.
+wrap_svg_legends <- function(x, file = "") {
+  title_re <- "^<text x='([-0-9.]+)' y='[-0-9.]+' style='font-size: 11.00px; font-family: [^;']+;' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>([^<]*)</text>$"
+  at <- grep(title_re, x)
+  text <- sub(title_re, "\\2", x[at])
+  kind <- vapply(text, function(t) { k <- names(LEGEND_GROUPS)[vapply(LEGEND_GROUPS, function(re) grepl(re, t), logical(1))]; if (length(k) == 1) k else NA_character_ }, character(1))
+  at <- at[!is.na(kind)]; kind <- kind[!is.na(kind)]
+  if (anyDuplicated(kind)) stop("a legend appears twice in ", file)
+  if (length(at) == 0) return(x)                # a chart drawn without overlays has none of these legends
+  left <- as.numeric(sub(title_re, "\\1", x[at]))
+  last <- integer(length(at))
+  for (k in seq_along(at)) {
+    j <- at[k] + 1; keys <- 0L; labels <- 0L
+    while (j <= length(x) && grepl("^<(line|polyline|polygon|circle|rect|path) ", x[j])) { keys <- keys + 1L; j <- j + 1L }
+    while (j <= length(x) && grepl("^<text x='[-0-9.]+' y='[-0-9.]+' style='font-size: 8.80px;", x[j])) { labels <- labels + 1L; j <- j + 1L }
+    if (keys == 0 || labels != keys) stop(sprintf("the %s legend is not a title, %d keys and as many labels in %s", kind[k], keys, file))
+    last[k] <- j - 1L
+  }
+  # the distance to the next legend to the right (nothing moves for the rightmost one)
+  to_next <- vapply(seq_along(at), function(k) { r <- left[left > left[k]]; if (length(r) == 0) 0 else min(r) - left[k] }, numeric(1))
+  open_tag <- sprintf("<g class='lgd lgd-%s' data-x='%.2f' data-w='%.2f'>", kind, left, to_next)
+  out <- character(0); from <- 1L
+  for (k in order(at)) {
+    out <- c(out, x[seq_len(at[k] - from) + from - 1L], open_tag[k], x[at[k]:last[k]], "</g>")
+    from <- last[k] + 1L
+  }
+  c(out, x[from:length(x)])
+}
 
 layer_mark <- function(name, edge = c("start", "end")) {
   annotate("point", x = -Inf, y = -Inf, size = 0.01,
@@ -454,6 +494,7 @@ wrap_svg_layers <- function(file) {
   }
   x[starts] <- sprintf("<g class='lyr-%s'>", name[seq(1, n, 2)])
   x[ends] <- "</g>"
+  x <- wrap_svg_legends(x, file)
   out <- paste(x, collapse = "\n")
   if (endsWith(svg, "\n")) out <- paste0(out, "\n")
   if (grepl("#FE01[A-C][01]", out, useBytes = TRUE)) stop("layer marks left in ", file)

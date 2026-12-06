@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://baseball.bricekeown.net/plots/all_1901.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚾</text></svg>">
-  <script src="https://unpkg.com/@panzoom/panzoom@4.5.1/dist/panzoom.min.js"></script>
+  <script src="vendor/panzoom-4.5.1.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -211,7 +211,9 @@
     /* Each chart is one SVG with every overlay drawn in it as a group of its own;
        the checkboxes show and hide the groups (see README, "Switchable layers"). */
     .hide-awards .lyr-awards,
-    .hide-postseason .lyr-postseason { display: none; }
+    .hide-postseason .lyr-postseason,
+    .hide-awards .lgd-awards,
+    .hide-postseason .lgd-postseason { display: none; }
     .team-tooltip {
       position: absolute;
       background: rgba(22, 33, 62, 0.92);
@@ -277,7 +279,7 @@
       <em>with that specific franchise</em>. While this visualization has minimal pure "analytical" value, I find that it provides an interesting slice of the "story" of which teams have collected powerhouse careers, and there are some interesting tidbits in looking at the outliers.    </p>
     <p>
       <strong>How to read it:</strong> Steeper lines = faster WAR accumulation (peak years). 
-      Flat lines = missed time or league-average play. The higher a line ends, the more value 
+      Flat lines = missed time or replacement-level play. The higher a line ends, the more value 
       that player provided to that franchise over their tenure. The teams you'd expect have lots of steep tall lines. Obviously the newer franchises have a certain disadvantage, so you can filter by starting year for fairer comparisons.
     </p>
     <p>
@@ -356,7 +358,7 @@
     </div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="plots/all_1901.svg?v=202612042320" alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="plots/all_1901.svg?v=202612052123" alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
       </div>
       <div class="team-tooltip" id="team-tooltip"></div>
       <div class="pan-indicator" id="pan-indicator"><span>↓ Drag to see more teams ↓</span></div>
@@ -466,6 +468,8 @@
         svg.setAttribute('aria-label', 'Cumulative WAR by franchise');
         plotHolder.replaceChildren(document.importNode(svg, true));
         currentUrl = url;
+        setSwitchable(true);
+        layoutLegends();
         // Panzoom applies a transform on the next animation frame and works out the
         // allowed zoom from the chart's size as drawn at that moment, so the reset gets
         // a frame of its own, after any transform still waiting (frames wait while the
@@ -474,11 +478,54 @@
       } catch (err) {
         if (seq !== loadSeq) return;
         currentUrl = null;
-        const p = document.createElement('p');
-        p.className = 'plot-message';
-        p.textContent = 'Chart not found. Rebuild the site with ./build.sh.';
-        plotHolder.replaceChildren(p);
-        requestAnimationFrame(resetZoom);             // so the message is not left zoomed or panned out of sight
+        // The chart could not be read into the page (a page opened straight from disk may
+        // not fetch files, for one). Show the file as a picture if it loads that way:
+        // every overlay is then on, and the checkboxes that would switch them are greyed.
+        const img = new Image();
+        img.alt = 'Cumulative WAR by franchise';
+        img.style.cssText = 'width:100%; display:block;';
+        img.onload = () => {
+          if (seq !== loadSeq) return;
+          plotHolder.replaceChildren(img);
+          currentUrl = url;                           // this chart is on show: asking for it again changes nothing
+          setSwitchable(false);
+          requestAnimationFrame(resetZoom);
+        };
+        img.onerror = () => {
+          if (seq !== loadSeq) return;
+          const p = document.createElement('p');
+          p.className = 'plot-message';
+          p.textContent = 'Chart not found. Rebuild the site with ./build.sh.';
+          plotHolder.replaceChildren(p);
+          requestAnimationFrame(resetZoom);           // so the message is not left zoomed or panned out of sight
+        };
+        img.src = url;
+      }
+    }
+
+    // The overlay checkboxes work on a chart placed in the page, not on a picture of one
+    function setSwitchable(on) {
+      for (const box of [awardsCheck, postseasonCheck]) {
+        box.disabled = !on;
+        box.title = on ? '' : 'The chart is shown as a picture, with every overlay on: it could not be read into the page (as happens when the page is opened from a file).';
+      }
+    }
+
+    // The legend row follows the checkboxes. Each legend is a group of its own in the
+    // chart (class lgd, with its left edge and the distance to the next legend's): an
+    // overlay that is switched off takes its legend with it, and the legends to its
+    // right move left by that much, which is where the chart itself would draw them.
+    function layoutLegends() {
+      const groups = [...plotHolder.querySelectorAll('g.lgd')];
+      const off = g => (g.classList.contains('lgd-awards') && !awardsCheck.checked) ||
+                       (g.classList.contains('lgd-postseason') && !postseasonCheck.checked);
+      for (const g of groups) {
+        const x = parseFloat(g.getAttribute('data-x'));
+        let dx = 0;
+        for (const h of groups) {
+          if (off(h) && parseFloat(h.getAttribute('data-x')) < x) dx += parseFloat(h.getAttribute('data-w')) || 0;
+        }
+        if (dx) g.setAttribute('transform', `translate(${-dx},0)`); else g.removeAttribute('transform');
       }
     }
 
@@ -491,9 +538,10 @@
 
       // One file per position and era: {pos}_{era}.svg
       const plotDir = war === 'fg' ? 'plots_fg' : 'plots';
-      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612042320`);
+      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612052123`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
+      layoutLegends();
 
       // Update title
       const typeLabel = positionLabels[position] || position.toUpperCase();

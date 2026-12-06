@@ -385,6 +385,18 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       if (!grepl(paste0(">Source: ", label, " WAR"), svg, fixed = TRUE)) problems <- c(problems, "caption")
       if (!grepl(">Postseason<", svg, fixed = TRUE)) problems <- c(problems, "no postseason legend")
       if (!grepl(">Awards<", svg, fixed = TRUE)) problems <- c(problems, "no awards legend")
+      # each legend is a group of its own, so that a page can hide it with its layer and close
+      # the gap: once each, the title inside it, and the distance to the next legend to its right
+      for (lg in c("awards", "postseason")) {
+        tag <- regmatches(svg, gregexpr(sprintf("<g class='lgd lgd-%s' data-x='[0-9.]+' data-w='[0-9.]+'>\n<text [^>]*>%s</text>", lg, c(awards = "Awards", postseason = "Postseason")[[lg]]), svg))[[1]]
+        if (length(tag) != 1) problems <- c(problems, sprintf("%d %s legend groups", length(tag), lg))
+      }
+      lg_x <- as.numeric(sub(".*data-x='([0-9.]+)'.*", "\\1", regmatches(svg, gregexpr("<g class='lgd lgd-[a-z]+' data-x='[0-9.]+' data-w='[0-9.]+'>", svg))[[1]]))
+      lg_w <- as.numeric(sub(".*data-w='([0-9.]+)'.*", "\\1", regmatches(svg, gregexpr("<g class='lgd lgd-[a-z]+' data-x='[0-9.]+' data-w='[0-9.]+'>", svg))[[1]]))
+      if (length(lg_x) >= 2) {
+        o <- order(lg_x); gaps <- diff(lg_x[o])
+        if (any(abs(lg_w[o][-length(o)] - gaps) > 0.011) || lg_w[o][length(o)] != 0) problems <- c(problems, "legend groups do not carry the distance to the next legend")
+      }
       if (grepl("#FE01[A-C][01]", svg)) problems <- c(problems, "layer marks left in the file")
       drew <- layers_of[[in_root(f)]]
       for (ly in CHART_LAYERS[[if (grepl("^plots", basename(dirname(f)))) "grid" else "breakdown"]]) {
@@ -485,8 +497,31 @@ validate_html_contract <- function(root = "docs", rep = new_report(), html_dir =
     grepl(template, html, fixed = TRUE) &&
       all(vapply(layers, function(ly) grepl(sprintf(".hide-%s .lyr-%s", ly, ly), html, fixed = TRUE) &&
                                        grepl(sprintf("'hide-%s'", ly), html, fixed = TRUE), logical(1))) &&
+      # ...and hides the legend of each overlay it can switch off, and closes the gap
+      all(vapply(intersect(layers, c("awards", "postseason")), function(ly) grepl(sprintf(".hide-%s .lgd-%s", ly, ly), html, fixed = TRUE) &&
+                                       grepl(sprintf("'lgd-%s'", ly), html, fixed = TRUE), logical(1))) &&
+      grepl("function layoutLegends()", html, fixed = TRUE) &&
       !grepl("_awards|_postseason'|_all'", html)
   }
+  # the addresses of the charts from before the overlays were layers still lead to a chart
+  rd <- file.path(html_dir, "_redirects")
+  rep <- check(rep, file.exists(rd) && identical(readLines(rd, warn = FALSE), old_chart_redirects()),
+               sprintf("%s redirects the %d old overlay chart addresses (rewrite it with write_old_chart_redirects() in pipeline_jobs.R)",
+                       rd, sum(!startsWith(old_chart_redirects(), "#"))))
+  # the zoom library is the site's own file: it is there, it is the file pipeline_jobs.R
+  # names by its md5, both chart pages load it, and neither loads a script from another host
+  for (lib in names(SITE_LIBRARIES)) {
+    lib_file <- file.path(html_dir, lib)
+    rep <- check(rep, file.exists(lib_file) && identical(unname(tools::md5sum(lib_file)), SITE_LIBRARIES[[lib]]),
+                 sprintf("%s is the library file pipeline_jobs.R names (md5 %s)", lib_file, SITE_LIBRARIES[[lib]]))
+    rep <- check(rep, all(vapply(list(ex, tb), function(html) grepl(sprintf("<script src=\"%s\"></script>", lib), html, fixed = TRUE), logical(1))),
+                 sprintf("both chart pages load %s", lib))
+  }
+  rep <- check(rep, !any(vapply(list(ex, tb), function(html) grepl("<script[^>]+src=\"(https?:)?//", html), logical(1))),
+               "neither chart page loads a script from another host")
+  # the team page's link preview shows a team breakdown, not the 30-team grid
+  rep <- check(rep, grepl("<meta property=\"og:image\" content=\"https://baseball.bricekeown.net/team_breakdowns/SEA_linear_const.png\">", tb, fixed = TRUE),
+               "team_breakdown.html's link preview (og:image) is the team-breakdown picture")
   rep <- check(rep, page_ok(ex, "${position}_${era}.svg", CHART_LAYERS$grid), "war_explorer.html asks for {pos}_{era}.svg and switches every grid layer")
   check(rep, page_ok(tb, "${team}_${scale}_${width}.svg", CHART_LAYERS$breakdown), "team_breakdown.html asks for {TEAM}_{scale}_{width}.svg and switches every breakdown layer")
 }

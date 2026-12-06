@@ -39,6 +39,25 @@ SWITCHABLE LAYERS in `franchise_war_functions.R`. The marks change nothing else
 in the file, and the output check counts what each group holds against what the
 plot drew.
 
+The legends follow their layers. Each legend in the row above the panels is a
+group as well (`<g class='lgd lgd-awards' data-x data-w>`, likewise
+`lgd-postseason` and `lgd-width`), carrying its left edge and the distance to
+the next legend. A page that switches an overlay off hides its legend and moves
+the legends to its right left by that distance, which is where ggplot draws
+them when that legend is absent.
+
+A page that cannot fetch its chart (one opened straight from disk, for
+instance) shows the same file as a picture instead, with every overlay on and
+the overlay checkboxes greyed.
+
+The addresses of the old per-overlay files answer with a redirect to the chart
+that replaced them (`docs/_redirects`, read by Cloudflare at deploy; the lines
+come from `old_chart_redirects()` in `pipeline_jobs.R`).
+
+The zoom library (Panzoom 4.5.1, MIT licence) is served by the site itself from
+`docs/vendor/`, not from a CDN, so the chart pages run no script from another
+host. `SITE_LIBRARIES` in `pipeline_jobs.R` names the file and its checksum.
+
 ## Updating the site
 
 ```bash
@@ -66,18 +85,22 @@ plot drew.
    half-written directory; a manifest records what was rendered from which data.
 4. **Validate outputs** (`pipeline_checks.R outputs`) — every expected file
    exists and is complete, no stale files, manifests agree with the data,
-   captions credit the right WAR source, both overlay legends are present, each
+   captions credit the right WAR source, both overlay legends are present and
+   each is a group that carries the distance to the next, each
    switchable layer is in the file once per panel, holds as many elements as the
    plot drew and only that layer's kinds of element, no gap-year name is cut off
-   by its panel (one left on top of a label is a warning), the latest
+   by its panel (one left on top of a label is a warning), the old chart
+   addresses redirect, the chart pages load the site's own copy of the zoom
+   library and no script from another host, the latest
    World Series winner has its line drawn in the rendered SVGs (the image itself
    is parsed), the CSVs have 30 franchises × 5 players, and every filename the
    HTML pages can construct exists.
 5. **Install** — swap the staged directories into `docs/`.
 6. **Stamp** — bump the `?v=` cache-buster in both pages and write `docs/build.json`.
-7. **Deploy** (with `--deploy`) and confirm the live `build.json`, the pages and,
-   for each source built, two fixed charts plus three random ones match what is
-   on disk (retried for two minutes, since the edge can lag a deploy).
+7. **Deploy** (with `--deploy`) and confirm the live `build.json`, the pages, the
+   zoom library and, for each source built, two fixed charts plus three random
+   ones match what is on disk, and that an old chart address redirects (retried
+   for two minutes, since the edge can lag a deploy).
 
 Renders are deterministic (label placement is seeded), so unchanged data gives
 byte-identical files.
@@ -136,6 +159,8 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 | `supplemental_data.R` | MLB Stats API fill-in for post-Lahman seasons; Lahman → BR id reconciliation |
 | `fangraphs_data.R` | FanGraphs WAR loader |
 | `wrangler.jsonc` | Cloudflare deploy config (assets = `docs/`, custom domain); `docs/.assetsignore` lists legacy files kept out of the deploy |
+| `docs/_redirects` | Redirects from the old per-overlay chart addresses, written by `write_old_chart_redirects()` in `pipeline_jobs.R` |
+| `docs/vendor/` | The zoom library the chart pages load (Panzoom 4.5.1), served by the site itself |
 | `generate_all_plots.R`, `generate_team_breakdowns.R` | Thin wrappers around `render.R` |
 | `franchise_war_analysis.R` | Interactive scratch script for previewing one plot |
 | `experiment_density.R`, `*.Rmd` | Earlier experiments; not part of the pipeline |
