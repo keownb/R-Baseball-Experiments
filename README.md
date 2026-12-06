@@ -58,6 +58,43 @@ The zoom library (Panzoom 4.5.1, MIT licence) is served by the site itself from
 `docs/vendor/`, not from a CDN, so the chart pages run no script from another
 host. `SITE_LIBRARIES` in `pipeline_jobs.R` names the file and its checksum.
 
+### Labels and names
+
+ggrepel places the top players' labels, and it knows only the labels and the
+points they belong to. So every chart for the site is drawn twice
+(`label_repair.R`). The first drawing goes to a scratch file and shows where
+ggrepel put each label. Then labels are moved, in this order: those that
+cover an MVP or Cy Young marker, those that overlap another label, those that
+cover an All-Star dot.
+
+- A label moves only to a clean place, the nearest one: inside the panel,
+  above the zero line, with a point and a half of white between it and every
+  marker, and clear of every other label, gap-year name and connector.
+- Most moves are a short step (15 points or less, about a label's height),
+  which leaves the label by the end of its own line.
+- Only a label on an MVP or Cy Young marker, a label that hides another
+  label's lettering, or (on the team breakdowns) a label in a name's way may
+  go further, and then the rule is strict, because a label far from its line
+  reads as somebody else's. It covers no line. Its connector is at most 25
+  points long, crosses no line and no other connector, and keeps a point and
+  a half of white from every line, marker and name and 4 points from every
+  other label. A label that moves later must leave that connector the same
+  room.
+- A label with no clean place stays where it is, on its marker. In a crowded
+  panel the only free room is far from the label's own line, and a label over
+  there on a long connector is harder to read than a covered marker. The
+  build reports how many markers are still under a label
+  (`pipeline_checks.R`).
+- On the team breakdowns, a label that leaves a gap-year name no room beside
+  its own line is moved by the same rule (a label has a connector to show
+  whose it is, a name has only its place), and a name is moved off a label's
+  connector. A name is never put under a label: where the label has no clean
+  place to go, the name stands above it.
+
+The chart is built again with every label's place given, so nothing is laid
+out a second time: what is drawn is ggrepel's own label, box and connector at
+the place it had in the first drawing, or at its new one.
+
 ## Updating the site
 
 ```bash
@@ -88,8 +125,11 @@ host. `SITE_LIBRARIES` in `pipeline_jobs.R` names the file and its checksum.
    captions credit the right WAR source, both overlay legends are present and
    each is a group that carries the distance to the next, each
    switchable layer is in the file once per panel, holds as many elements as the
-   plot drew and only that layer's kinds of element, no gap-year name is cut off
-   by its panel (one left on top of a label is a warning), the old chart
+   plot drew and only that layer's kinds of element, the award markers found
+   in each finished file are the ones the plot drew (those still under a label
+   are counted and reported), no gap-year name is cut off by its panel (one
+   left on a label or crossed by a connector is a warning; the ones a label
+   keeps from their line are counted), the old chart
    addresses redirect, the chart pages load the site's own copy of the zoom
    library and no script from another host, the latest
    World Series winner has its line drawn in the rendered SVGs (the image itself
@@ -102,8 +142,8 @@ host. `SITE_LIBRARIES` in `pipeline_jobs.R` names the file and its checksum.
    ones match what is on disk, and that an old chart address redirects (retried
    for two minutes, since the edge can lag a deploy).
 
-Renders are deterministic (label placement is seeded), so unchanged data gives
-byte-identical files.
+Renders are deterministic (ggrepel's layout is seeded, and the repair of its
+labels uses no random numbers), so unchanged data gives byte-identical files.
 
 ### After the season
 
@@ -155,7 +195,8 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 | `pipeline_checks.R` | Hard data checks before rendering and output checks after |
 | `render.R` | Parallel renderer with worker verification and a manifest |
 | `franchise_war_functions.R` | Data loading, franchise mapping, per-club positions (shared by both pages), grid plot, z-score pools, awards, postseason |
-| `team_position_breakdown.R` | Single-team, per-position plot function |
+| `team_position_breakdown.R` | Single-team, per-position plot function, and the settling of its labels and gap-year names |
+| `label_repair.R` | Where the top players' labels go: reads a drawn chart, moves a label off an award marker, draws labels at given places |
 | `supplemental_data.R` | MLB Stats API fill-in for post-Lahman seasons; Lahman → BR id reconciliation |
 | `fangraphs_data.R` | FanGraphs WAR loader |
 | `wrangler.jsonc` | Cloudflare deploy config (assets = `docs/`, custom domain); `docs/.assetsignore` lists legacy files kept out of the deploy |

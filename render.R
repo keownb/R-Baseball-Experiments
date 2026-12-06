@@ -95,24 +95,30 @@ render_job <- function(job) {
         p <- generate_franchise_war_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf)
         export_plot_data(p, job$fname)
       } else {
-        p <- generate_franchise_war_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf,
+        # the site's charts get their labels moved off the award markers (a second pass:
+        # see label_repair.R); the landing-card PNG is drawn in one pass
+        grid_plot <- if (isTRUE(job$lm)) function(...) generate_franchise_war_plot_settled(..., width = PLOT_WIDTH, height = GRID_HEIGHT) else generate_franchise_war_plot
+        p <- grid_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf,
           variable_width = job$vw, pos_year_stats = if (job$vw) pos_year_stats else NULL,
           show_awards = job$sa, award_data = if (job$sa) award_data else NULL, show_postseason = job$sp,
           layer_marks = isTRUE(job$lm))
         save_plot(job$fname, p, PLOT_WIDTH, GRID_HEIGHT, PLOT_DPI)
+        # how the labels came out in the file itself: the award markers still under one
+        if (isTRUE(job$lm)) attr(p, "problems") <- count_chart_problems(job$fname, GRID_HEIGHT * 72)
       }
     } else {
-      # the site's charts get their gap-year names settled against where the labels really land
-      # (a second pass: see settle_gap_names()); the landing-card PNG is drawn in one pass
-      team_plot <- if (isTRUE(job$lm)) generate_team_position_plot_settled else generate_team_position_plot
+      # the site's charts get their labels and gap-year names settled against where the labels
+      # really land (a second pass: see settle_team_chart()); the landing-card PNG is drawn in one pass
+      team_plot <- if (isTRUE(job$lm)) function(...) generate_team_position_plot_settled(..., width = PLOT_WIDTH) else generate_team_position_plot
       p <- team_plot(WAR_bat, WAR_pitch, team_code = job$tc, team_name = job$tn,
         show_postseason = job$sp, log_scale = job$il,
         variable_width = job$iz, pos_year_stats = if (job$iz) pos_year_stats else NULL,
         show_awards = job$sa, award_data = if (job$sa) award_data else NULL,
         layer_marks = isTRUE(job$lm))
       save_plot(job$fname, p, PLOT_WIDTH, 3 * attr(p, "n_positions") + 2, PLOT_DPI)
-      # how the gap-year names came out in the file itself: any still on a label, any cut off
-      if (isTRUE(job$lm)) attr(p, "name_problems") <- count_name_problems(job$fname, (3 * attr(p, "n_positions") + 2) * 72)
+      # how the labels and gap-year names came out in the file itself: any marker under a
+      # label, any name with a label or a connector on it, any name cut off
+      if (isTRUE(job$lm)) attr(p, "problems") <- count_chart_problems(job$fname, (3 * attr(p, "n_positions") + 2) * 72)
     }
     meta <- attr(p, "meta")
     list(id = job$id, file = job$fname, ok = TRUE, bytes = file.info(job$fname)$size,
@@ -120,8 +126,15 @@ render_job <- function(job) {
          max_year = meta$max_year, caption = meta$caption,
          postseason_years = meta$postseason_years, postseason_max_year = meta$postseason_max_year,
          n_top = meta$n_top, layers = if (isTRUE(job$lm)) meta$layers else NULL,
-         names_moved = attr(p, "names_moved"),
-         names_on_labels = attr(p, "name_problems")$names_on_labels, names_cut = attr(p, "name_problems")$names_cut)
+         # what the second pass did (label_repair.R, settle_team_chart()) and what the finished file shows
+         labels_moved = attr(p, "labels_moved"),
+         names_moved = attr(p, "names_moved"), names_below = attr(p, "settled")$names_below,
+         names_off_line = attr(p, "settled")$names_off_line,
+         markers_found = attr(p, "problems")$markers,
+         gold_under_labels = attr(p, "problems")$gold_under_labels, dots_under_labels = attr(p, "problems")$dots_under_labels,
+         labels_on_labels = attr(p, "problems")$labels_on_labels, labels_hidden = attr(p, "problems")$labels_hidden, labels_on_gap_lines = attr(p, "problems")$labels_on_gap_lines,
+         names_on_labels = attr(p, "problems")$names_on_labels, names_on_connectors = attr(p, "problems")$names_on_connectors,
+         names_cut = attr(p, "problems")$names_cut)
   }, error = function(e) list(id = job$id, file = job$fname, ok = FALSE, error = conditionMessage(e)))
   out
 }

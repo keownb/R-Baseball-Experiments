@@ -359,12 +359,16 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
     # (the manifest names each file under the root it was rendered into, build/stage; the
     # same file is looked up here under whichever root is being checked, by folder/name)
     in_root <- function(f) file.path(basename(dirname(f)), basename(f))
-    layers_of <- list(); name_problems <- list()
+    layers_of <- list(); name_problems <- list(); label_problems <- list()
     for (kind in c("grid", "breakdowns")) {
       mp <- manifest_path(kind, src, root)
       if (file.exists(mp)) for (p in jsonlite::fromJSON(mp, simplifyVector = FALSE)$plots) {
         if (!is.null(p$layers)) layers_of[[in_root(p$file)]] <- p$layers
-        if (!is.null(p$names_cut)) name_problems[[p$id]] <- c(cut = p$names_cut, on_labels = p$names_on_labels)
+        if (!is.null(p$gold_under_labels)) label_problems[[paste(kind, p$id)]] <- c(gold = p$gold_under_labels, dots = p$dots_under_labels,
+          found = p$markers_found, drew = p$layers$awards %||% NA, moved = p$labels_moved %||% 0L, on_gap = p$labels_on_gap_lines %||% 0L,
+          on_labels = p$labels_on_labels %||% NA, hidden = p$labels_hidden %||% NA)
+        if (kind == "breakdowns" && !is.null(p$names_cut)) name_problems[[p$id]] <- c(cut = p$names_cut, on_labels = p$names_on_labels,
+          on_connectors = p$names_on_connectors %||% 0L, off_line = p$names_off_line %||% 0L)
       }
     }
     # what a layer's groups count (the number the manifest holds) and what they may contain at all
@@ -421,14 +425,40 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
     bad <- unlist(parallel::mclapply(svgs, scan_one, mc.cores = max(1, parallel::detectCores() - 2)))
     rep <- check(rep, length(bad) == 0, sprintf("[%s] %d SVGs complete and balanced, with %s captions, both legends and their switchable layers (%d bad: %s)",
                  src, length(svgs), label, length(bad), paste(head(bad, 4), collapse = "; ")))
+    # labels, as counted in every finished chart by render.R (count_chart_problems()). The
+    # count is only worth something if the markers it looked at are the chart's markers, so
+    # that is checked. The award markers still under a label are then reported: a label is
+    # moved off a marker only where it has a clean place to go (label_repair.R).
+    if (length(label_problems) > 0) {
+      lp <- do.call(rbind, label_problems)
+      blind <- rownames(lp)[is.na(lp[, "drew"]) | lp[, "found"] != lp[, "drew"]]
+      rep <- check(rep, length(blind) == 0, sprintf("[%s] the award markers found in each of %d finished charts are as many as the chart drew (%d charts differ: %s)",
+                   src, nrow(lp), length(blind), paste(head(blind, 5), collapse = ", ")))
+      rep <- .add(rep, "ok", sprintf("[%s] %d labels were moved; of %d award markers, %d MVP or Cy Young markers and %d All-Star dots are still under a label",
+                                     src, sum(lp[, "moved"]), sum(lp[, "found"]), sum(lp[, "gold"]), sum(lp[, "dots"])))
+      # labels that overlap each other: counted (one of each pair is moved where it has a clean place to go)
+      rep <- check(rep, !anyNA(lp[, c("on_labels", "hidden")]), sprintf("[%s] the manifest counts the labels that overlap each other", src))
+      rep <- .add(rep, "ok", sprintf("[%s] %d pairs of labels still overlap each other, on %d charts; in %d of them part of a name is hidden", src,
+                                     sum(lp[, "on_labels"], na.rm = TRUE), sum(lp[, "on_labels"] > 0, na.rm = TRUE), sum(lp[, "hidden"], na.rm = TRUE)))
+      # labels lying on a gap-year line (team breakdowns): counted. A label that moves never ends up on one;
+      # the ones counted here are where ggrepel put them, on a line it knows nothing about.
+      rep <- .add(rep, "ok", sprintf("[%s] %d labels lie on a gap-year line, on %d charts", src, sum(lp[, "on_gap"]), sum(lp[, "on_gap"] > 0)))
+    } else rep <- .add(rep, "fail", sprintf("[%s] the manifest holds no marker-under-label counts", src))
     # gap-year names, as counted in the finished team charts by render.R: none may be cut off by
-    # its panel; one that still touches a top player's label is reported, not refused
+    # its panel; one that still touches a label or that a connector crosses is a warning; the
+    # ones that do not stand beside their own line are counted
     if (length(name_problems) > 0) {
       np <- do.call(rbind, name_problems)
       cut <- rownames(np)[np[, "cut"] > 0]; on <- rownames(np)[np[, "on_labels"] > 0]
       rep <- check(rep, length(cut) == 0, sprintf("[%s] no gap-year name is cut off by its panel (%d charts: %s)", src, length(cut), paste(head(cut, 5), collapse = ", ")))
       rep <- check(rep, length(on) == 0, sprintf("[%s] no gap-year name touches a top player's label (%d names on %d charts: %s)", src,
                    sum(np[, "on_labels"]), length(on), paste(head(on, 6), collapse = ", ")), warn_only = TRUE)
+      conn <- rownames(np)[np[, "on_connectors"] > 0]; off <- rownames(np)[np[, "off_line"] > 0]
+      rep <- check(rep, length(conn) == 0, sprintf("[%s] no gap-year name is crossed by a label's connector (%d names on %d charts: %s)", src,
+                   sum(np[, "on_connectors"]), length(conn), paste(head(conn, 6), collapse = ", ")), warn_only = TRUE)
+      # a name that starts above a label, away from its line, because that label had no clean place to go: counted, not refused
+      rep <- .add(rep, "ok", sprintf("[%s] %d gap-year names on %d charts do not stand beside their own line (a label is in the way and has no clean place to move to)",
+                                     src, sum(np[, "off_line"]), length(off)))
     } else rep <- .add(rep, "fail", sprintf("[%s] the manifest holds no gap-year name counts", src))
     if (postseason_final && length(ws_winner) == 1) {
       # World Series winner: solid vertical line at max_year in its breakdown and in the all_1901 grid facet

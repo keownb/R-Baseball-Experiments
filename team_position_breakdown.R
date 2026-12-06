@@ -28,7 +28,9 @@ generate_team_position_plot <- function(
     show_awards = FALSE,
     award_data = NULL,
     layer_marks = FALSE,     # TRUE for the site's SVGs: see SWITCHABLE LAYERS in franchise_war_functions.R
-    name_spots = NULL        # where to write the gap-year names instead of the default spots: see settle_gap_names()
+    name_spots = NULL,       # where to write the gap-year names instead of the default spots: see settle_team_chart()
+    label_record = NULL,     # note where the labels are drawn, under this key (label_repair.R)
+    label_spots = NULL       # where to draw each top player's label instead of laying them out: see settle_team_chart()
 ) {
   
   # Get team name if not provided
@@ -403,7 +405,7 @@ generate_team_position_plot <- function(
       t <- max(hit$ct + hit$half_h) + 3 * y_per_pt
     }
     if (clear(x, t, t + len) && on_axis(c(t, t + len))) return(data.frame(name_x = x, name_t = t, name_side = "above"))
-    # nothing clear at all: beside the line at the first choice (settle_gap_names() takes it from there)
+    # nothing clear at all: beside the line at the first choice (settle_team_chart() takes it from there)
     side <- if (on_axis(extent(spot(x, "above"), "above")) || !on_axis(extent(spot(x, "below"), "below"))) "above" else "below"
     data.frame(name_x = x, name_t = spot(x, side), name_side = side)
   }
@@ -411,10 +413,9 @@ generate_team_position_plot <- function(
     bind_rows(Map(place_name, as.character(runs$position), runs$first_year, runs$last_year, runs$path_x, runs$path_t, runs$name_common))
   gap_names <- bind_cols(runs, spot)
   # That rule works from where a label is expected. ggrepel decides where the labels
-  # really go only when the chart is drawn, so settle_gap_names() draws it, sees
-  # where they went and hands back better spots for the names they landed on. The
-  # labels themselves are never moved for a name's sake: they sit exactly where they
-  # would without any names.
+  # really go only when the chart is drawn, so settle_team_chart() draws it, sees
+  # where they went and hands back better spots for the names (and, where a name
+  # has no room beside its line because of a label, a new place for that label).
   if (!is.null(name_spots)) {
     gap_names <- gap_names %>%
       left_join(name_spots %>% select(ghost_run_id, new_x = name_x, new_t = name_t, new_side = name_side), by = "ghost_run_id") %>%
@@ -423,6 +424,11 @@ generate_team_position_plot <- function(
   }
   # a name is written upward either way; one below its run ends at its anchor instead of starting there
   gap_names <- gap_names %>% mutate(name_y = y_inv(name_t), name_hjust = if_else(name_side == "above", 0, 1))
+  # The top players' labels: laid out by ggrepel, or drawn where settle_team_chart() says
+  if (!is.null(label_spots)) {
+    top_labels <- top_labels %>% left_join(label_spots %>% select(stint_id, fx, fy), by = "stint_id")
+    if (anyNA(top_labels$fx)) stop("label_spots has no place for ", sum(is.na(top_labels$fx)), " label(s)")
+  }
 
   # Color scale + labels
   p <- p +
@@ -432,7 +438,7 @@ generate_team_position_plot <- function(
       guide = guide_legend(override.aes = list(linewidth = 2))
     ) +
     # the names first and the top players' labels over them: should the two still
-    # touch after settle_gap_names(), it is the label that stays whole
+    # touch after settle_team_chart(), it is the label that stays whole
     switchable("names", layer_marks, geom_label(
       data = gap_names,
       aes(x = name_x, y = name_y, label = name_common, hjust = name_hjust),
@@ -440,13 +446,15 @@ generate_team_position_plot <- function(
       colour = ghost_highlight_color, size = 2, fill = alpha("white", 0.8),
       linewidth = 0, label.padding = unit(0.06, "lines")
     )) +
-    geom_label_repel(
+    geom_label_placed(
       data = top_labels,
-      aes(x = lx, y = ly, label = name_common),
+      mapping = if (is.null(label_spots)) aes(x = lx, y = ly, label = name_common) else
+        aes(x = lx, y = ly, label = name_common, fx = fx, fy = fy),
       color = team_color,
       size = 2.5, fill = alpha("white", 0.9), label.size = 0,
       segment.size = 0.3, segment.alpha = 0.5,
-      max.overlaps = 10, nudge_y = TOP_NUDGE, box.padding = 0.2, seed = LABEL_SEED
+      # (max.overlaps and max.time: see the grid's label layer in franchise_war_functions.R)
+      max.overlaps = Inf, max.time = 5, nudge_y = TOP_NUDGE, box.padding = 0.2, seed = LABEL_SEED, record = label_record
     ) +
     ggh4x::facet_wrap2(~ position, ncol = 1, axes = "x") +
     # from the start of the first season to a year past the end of the latest one
@@ -522,6 +530,7 @@ generate_team_position_plot <- function(
       postseason = (if (!is.null(postseason_data)) nrow(postseason_data) else 0L) * length(positions_with_data),
       names = nrow(gap_names)))
   attr(p, "gap_names") <- gap_names %>% mutate(position = as.character(position))
+  attr(p, "label_rows") <- top_labels %>% transmute(stint_id, position = as.character(position), label = name_common)
   attr(p, "name_geometry") <- list(gap_pt = NAME_GAP_PT, postseason_years = postseason_years)
   attr(p, "top_players") <- team_cum %>%
     filter(is_top) %>%
@@ -536,23 +545,34 @@ generate_team_position_plot <- function(
 # =============================================================================
 # GAP-YEAR NAMES AND THE TOP PLAYERS' LABELS
 # =============================================================================
-# The names of the gap-year runs are placed by rule (see the function above); the
-# top players' labels are placed by ggrepel, and only when the chart is drawn. The
-# rule keeps a name away from where a label is expected, but ggrepel moves its
-# labels off one another, so on a crowded chart a label still ends up on a name here
-# and there.
+# The names of the gap-year runs are placed by rule (see the function above), away
+# from where a label is expected. The top players' labels are placed by ggrepel, and
+# only when the chart is drawn; ggrepel knows nothing of the names, the award markers
+# or the lines.
 #
-# So the chart is drawn once to a scratch file to see where the labels really went.
-# settle_gap_names() reads the label boxes and the name boxes out of that file and,
-# for every name a label sits on, looks for a clear spot by the same rule as before,
-# now against the real boxes: the nearest spot along its run, above the line or
-# below it, as long as the whole name stays inside the panel; failing that, over its
-# first choice but starting above the label; failing that, wherever the least of the
-# name is covered. The chart is then built again with those spots. The labels do not
-# move the second time: ggrepel is given the same labels and nothing else, and the y
-# axis is unchanged, since a moved name starts and ends between the lowest and
-# highest points already on it. (A name that would stick out of its panel is given a
-# new spot in the same way.)
+# So the chart is drawn once to a scratch file to see where the labels really went
+# (label_repair.R), and settle_team_chart() puts right what that drawing shows, panel
+# by panel:
+#  1. A label that covers an award marker is moved off it if it has a clean place
+#     to go (repair_panel_labels() and find_label_spot() in label_repair.R).
+#  2. A name gets a new spot if a label or a label's connector is on it, if it is cut
+#     by the edge of its panel, or if it does not stand beside its own line (the rule
+#     above starts a name above a label it expects in its way). The new spot is, in
+#     this order: the nearest clear spot along its run, just above the line; just
+#     below the line; over the middle of its run, after moving the label(s) in the
+#     way (on the spot, or with a connector through it) to the nearest clean place
+#     (a label has a connector to show whose it is, a name has only its place; a
+#     label with no clean place to go stays, and so does the name); and failing all
+#     that, whichever is least bad of starting above the label and standing by the
+#     line with part of the name covered.
+# A label that moves, for a marker or for a name, keeps its box and its connector off
+# every name: off the name where it stands, if that is beside its line, and otherwise
+# off the place over the middle of its run where the name belongs, so that moving one
+# label does not take the place of another name.
+# The chart is then built again with those spots, every label drawn at the place
+# ggrepel gave it the first time or at its new one. The y axis is the same: a moved
+# name starts and ends between the lowest and highest points already on it, and where
+# a label is drawn is not part of the axis.
 
 # Where along its run a name may stand, best first: every season and every half
 # season from the run's first season to its last, nearest the middle first. A season
@@ -570,142 +590,211 @@ line_span <- function(path_x, path_t, x, w) {
   range(c(stats::approx(path_x, path_t, xout = ends)$y, path_t[path_x > x - w & path_x < x + w]))
 }
 
-# For one drawn panel: the boxes of the top players' labels and of the gap-year names,
-# in points (left, top, right, bottom), read from the lines of the SVG between the
-# panel's <g clip-path=...> and its </g>.
-.svg_boxes <- function(body) {
-  bbox <- function(line) {
-    v <- as.numeric(strsplit(gsub(",", " ", sub(".*points='([^']*)'.*", "\\1", line)), " +")[[1]])
-    xs <- v[c(TRUE, FALSE)]; ys <- v[c(FALSE, TRUE)]
-    c(min(xs), min(ys), max(xs), max(ys))
-  }
-  as_matrix <- function(lines) if (length(lines) == 0) matrix(numeric(0), ncol = 4) else t(vapply(lines, bbox, numeric(4), USE.NAMES = FALSE))
-  labels <- body[grepl("^<polygon ", body) & grepl("fill: #FFFFFF; fill-opacity: 0.90;", body, fixed = TRUE)]
-  name_text <- which(grepl("^<text transform='translate\\(", body) & grepl("rotate(-90)", body, fixed = TRUE))
-  list(labels = as_matrix(labels), names = as_matrix(body[name_text - 1]))    # a name's box is the polygon before its text
-}
 .overlap_area <- function(b, L) {
   if (nrow(L) == 0) return(0)
   sum(pmax(0, pmin(b[3], L[, 3]) - pmax(b[1], L[, 1])) * pmax(0, pmin(b[4], L[, 4]) - pmax(b[2], L[, 2])))
 }
-# The panels of a drawn team chart: their rectangles and the lines of the file inside each
-.svg_panels <- function(svg, height_pt) {
-  txt <- paste(svg, collapse = "\n")
-  cm <- regmatches(txt, gregexpr("<clipPath id='[^']+'>\\s*<rect x='[-0-9.]+' y='[-0-9.]+' width='[0-9.]+' height='[0-9.]+' />", txt))[[1]]
-  clip <- data.frame(id = sub("<clipPath id='([^']+)'.*", "\\1", cm),
-                     x = as.numeric(sub(".*<rect x='([-0-9.]+)'.*", "\\1", cm)), y = as.numeric(sub(".* y='([-0-9.]+)'.*", "\\1", cm)),
-                     w = as.numeric(sub(".* width='([0-9.]+)'.*", "\\1", cm)), h = as.numeric(sub(".* height='([0-9.]+)'.*", "\\1", cm)))
-  clip <- clip[clip$h > 100 & clip$h < 0.5 * height_pt & clip$w > 500, ]
-  clip <- clip[!duplicated(clip$id), ]
-  open_at <- grep("^<g clip-path='url\\(#", svg)
-  ids <- sub("^<g clip-path='url\\(#([^)]+)\\)'>.*", "\\1", svg[open_at])
-  closes <- which(svg == "</g>")
-  clip$body <- lapply(clip$id, function(id) {
-    start <- open_at[match(id, ids)]
-    # the panel's group ends at the first </g> that is not the end of a layer group inside it
-    depth <- 0; end <- NA
-    for (k in (start + 1):length(svg)) {
-      if (startsWith(svg[k], "<g class='lyr-")) depth <- depth + 1
-      else if (svg[k] == "</g>") { if (depth == 0) { end <- k; break }; depth <- depth - 1 }
-    }
-    svg[start:end]
-  })
-  clip
-}
 
-settle_gap_names <- function(p, width = 20, height = 3 * attr(p, "n_positions") + 2) {
+# when ggrepel joins a team-page label to its point (its defaults: min.segment.length half a line, point.padding next to nothing)
+TEAM_CONNECTORS <- connector_rule(min.segment.length = 0.5, point.padding = 1e-06)
+
+# p: a team chart built with label_record = key. Returns list(label_spots, name_spots,
+# tally): where to draw every label (NULL if none had to move), where to write the
+# names that get a new spot (NULL if none), and what was done.
+settle_team_chart <- function(p, key, width = 20, height = 3 * attr(p, "n_positions") + 2) {
   names_tbl <- attr(p, "gap_names"); geo <- attr(p, "name_geometry")
-  if (is.null(names_tbl) || nrow(names_tbl) == 0) return(NULL)
-  tmp <- tempfile(fileext = ".svg"); on.exit(unlink(tmp), add = TRUE)
-  ggsave(tmp, plot = p, width = width, height = height, device = svglite::svglite)
-  svg <- readLines(tmp, warn = FALSE, encoding = "UTF-8")
-  built <- ggplot_build(p)
-  panels <- as.character(built$layout$layout$position)             # facet order = the order of the panels in the file
-  clip <- .svg_panels(svg, height * 72)
-  if (nrow(clip) != length(panels)) stop("settle_gap_names: found ", nrow(clip), " panels in the drawing, expected ", length(panels))
-  spots <- list()
+  seg <- TEAM_CONNECTORS
+  panels <- read_drawn_labels(p, key, width, height, seg)
+  built <- attr(panels, "built")
+  pos <- as.character(built$layout$layout$position)             # facet order = the order of the panels in the file
+  no_boxes <- .no_boxes
+  label_spots <- list(); name_spots <- list()
+  tally <- c(labels_off_markers = 0L, labels_moved_for_names = 0L,
+             names_moved = 0L, names_below = 0L, names_off_line = 0L)
   for (k in seq_along(panels)) {
-    boxes <- .svg_boxes(clip$body[[k]]); L <- boxes$labels; N <- boxes$names
-    here <- names_tbl[names_tbl$position == panels[k], , drop = FALSE]
-    if (nrow(N) != nrow(here)) stop("settle_gap_names: ", nrow(N), " names drawn in panel ", panels[k], ", expected ", nrow(here))
-    if (nrow(here) == 0) next
+    pn <- panels[[k]]; cl <- pn$clip; marks <- pn$marks; lab <- pn$rows; zero_y <- pn$zero_y
+    L <- marks$labels; L0 <- L; N <- marks$names; N0 <- N
+    nL <- nrow(L)
+    anchors <- if (nL == 0) matrix(numeric(0), ncol = 2) else cbind(lab$px, lab$py)
+    label_moved <- rep(FALSE, nL)
+    here <- names_tbl[names_tbl$position == pos[k], , drop = FALSE]
+    nN <- nrow(here)
+    if (nrow(N) != nN) stop("settle_team_chart: ", nrow(N), " names drawn in panel ", pos[k], ", expected ", nN)
     pp <- built$layout$panel_params[[k]]; xr <- pp$x.range; yr <- pp$y.range
-    yrs_per_pt <- diff(xr) / clip$w[k]; t_per_pt <- diff(yr) / clip$h[k]
-    to_px <- function(year) clip$x[k] + (year - xr[1]) / yrs_per_pt
-    to_py <- function(t) clip$y[k] + clip$h[k] - (t - yr[1]) / t_per_pt
-    to_t <- function(py) yr[1] + (clip$y[k] + clip$h[k] - py) * t_per_pt
-    hit <- function(b) nrow(L) > 0 && any(b[1] < L[, 3] - 0.3 & L[, 1] < b[3] - 0.3 & b[2] < L[, 4] - 0.3 & L[, 2] < b[4] - 0.3)
+    yrs_per_pt <- diff(xr) / cl$w; t_per_pt <- diff(yr) / cl$h
+    to_px <- function(year) cl$x + (year - xr[1]) / yrs_per_pt
+    to_py <- function(t) cl$y + cl$h - (t - yr[1]) / t_per_pt
+    to_t <- function(py) yr[1] + (cl$y + cl$h - py) * t_per_pt
+
+    # The labels' connectors, one per label at most: as drawn (read_drawn_labels()),
+    # and for a label that has moved the one ggrepel will draw (.connector()).
+    conn <- pn$connectors
+    all_connectors <- function() .bind_connectors(conn)
+    move_label <- function(j, d) {
+      L[j, ] <<- L[j, ] + c(d["dx"], d["dy"], d["dx"], d["dy"])
+      conn[j] <<- list(.connector(anchors[j, ], L[j, ], cl, seg))
+      label_moved[j] <<- TRUE
+      label_far[j] <<- sqrt(sum((L[j, 1:2] - L0[j, 1:2])^2)) > SHORT_REACH_PT
+    }
+    # everything a label of this panel that moves has to reckon with (find_label_spot())
+    around <- function(j, names) list(cl = cl, zero_y = zero_y, anchor = anchors[j, ], seg = seg, drawn = L0[j, ], markers = marks$markers,
+      labels = L[-j, , drop = FALSE], anchors = anchors[-j, , drop = FALSE], connectors = .bind_connectors(conn[-j]),
+      names = names, lines = marks$lines, gap_lines = marks$gap_lines, dotted = marks$dotted,
+      line_w = marks$line_w, dotted_w = marks$dotted_w, link_w = .link_width(marks),
+      far_links = .bind_connectors(conn[setdiff(which(label_far), j)]))
+    covers <- function(b) if (nL == 0) logical(0) else b[1] < L[, 3] - 0.3 & L[, 1] < b[3] - 0.3 & b[2] < L[, 4] - 0.3 & L[, 2] < b[4] - 0.3
+    crossed_by <- function(b) vapply(conn, function(cn) !is.null(cn) && .line_inside(b, cn) > 1, logical(1))
+    hit <- function(b) any(covers(b)) || .line_inside(b, all_connectors()) > 1
+
+    # The names of this panel: each one's box at a spot along its run, the spots it
+    # may take (best first), and its "home", the first of them that fits in the panel.
+    half_w <- (N0[, 3] - N0[, 1]) / 2; len <- N0[, 4] - N0[, 2]
+    box_at <- function(i, x, side) {              # name i at x, just above or just below its line there
+      span <- line_span(here$path_x[[i]], here$path_t[[i]], x, half_w[i] * yrs_per_pt); cx <- to_px(x)
+      if (side == "above") { base <- to_py(span[2]) - geo$gap_pt; c(cx - half_w[i], base - len[i], cx + half_w[i], base) }
+      else { top <- to_py(span[1]) + geo$gap_pt; c(cx - half_w[i], top, cx + half_w[i], top + len[i]) }
+    }
     room <- diff(yr) * 0.05 / 1.1                                   # the 5% the axis adds beyond its lowest and highest points
     # a spot is usable if the whole name is inside the panel and it starts and ends between
     # the lowest and highest points already on the axis (so the axis does not move)
-    inside <- function(b) b[2] >= clip$y[k] + 1 && b[4] <= clip$y[k] + clip$h[k] - 1 &&
+    inside <- function(b) b[2] >= cl$y + 1 && b[4] <= cl$y + cl$h - 1 &&
       to_t(b[4]) >= yr[1] + room && to_t(b[2]) <= yr[2] - room
-    cut_off <- function(b) b[2] < clip$y[k] || b[4] > clip$y[k] + clip$h[k]
-    for (i in seq_len(nrow(here))) {
-      b <- N[i, ]
-      if (!hit(b) && !cut_off(b)) next
-      half_w <- (b[3] - b[1]) / 2; len <- b[4] - b[2]
-      px <- here$path_x[[i]]; pt <- here$path_t[[i]]
-      xs <- name_candidates(here$first_year[i], here$last_year[i], geo$postseason_years)
-      box_at <- function(x, side) {                 # the name's box at x, just above or just below the line there
-        span <- line_span(px, pt, x, half_w * yrs_per_pt); cx <- to_px(x)
-        if (side == "above") { base <- to_py(span[2]) - geo$gap_pt; c(cx - half_w, base - len, cx + half_w, base) }
-        else { top <- to_py(span[1]) + geo$gap_pt; c(cx - half_w, top, cx + half_w, top + len) }
-      }
-      as_spot <- function(x, side, bx) data.frame(ghost_run_id = here$ghost_run_id[i], name_x = x,
-                                                  name_t = to_t(if (side == "above") bx[4] else bx[2]), name_side = side)
-      found <- NULL; best <- NULL; best_area <- .overlap_area(b, L) + if (cut_off(b)) 1e6 else 0
-      for (side in c("above", "below")) {
-        for (x in xs) {
-          bx <- box_at(x, side)
-          if (!inside(bx)) next
-          if (!hit(bx)) { found <- as_spot(x, side, bx); break }
-          a <- .overlap_area(bx, L); if (a < best_area - 0.5) { best_area <- a; best <- as_spot(x, side, bx) }
+    cut_off <- function(b) b[2] < cl$y || b[4] > cl$y + cl$h
+    spots_of <- lapply(seq_len(nN), function(i) name_candidates(here$first_year[i], here$last_year[i], geo$postseason_years))
+    now_x <- here$name_x; now_side <- here$name_side; new_spot <- vector("list", nN)
+    # beside its line: where it stands is (within the first pass's rough arithmetic) just above or below the line
+    beside <- function(i) abs(box_at(i, now_x[i], now_side[i])[2] - N[i, 2]) < 3
+    home <- if (nN == 0) no_boxes else t(vapply(seq_len(nN), function(i) {
+      for (x in spots_of[[i]]) { bx <- box_at(i, x, "above"); if (inside(bx)) return(bx) }
+      N[i, ]
+    }, numeric(4)))
+    # What a label that moves must keep off, box and connector alike, for the names'
+    # sake: each name where it stands if that is beside its line, and otherwise the
+    # place over the middle of its run where it belongs.
+    name_room <- function(except = integer(0)) {
+      i <- setdiff(seq_len(nN), except)
+      if (length(i) == 0) return(no_boxes)
+      at_home <- vapply(i, beside, logical(1))
+      rbind(N[i[at_home], , drop = FALSE], home[i[!at_home], , drop = FALSE])
+    }
+
+    # 1. labels off the award markers, where they have a clean place to go (repair_panel_labels())
+    label_far <- rep(FALSE, nL)       # the labels that step 1 takes further than a short step (find_label_spot())
+    if (nL > 0) {
+      fix <- repair_panel_labels(L, anchors, marks, cl, seg, zero_y, conn, names = name_room())
+      L <- fix$labels; label_moved <- fix$moved; conn <- fix$connectors; label_far <- fix$far
+      tally["labels_off_markers"] <- tally["labels_off_markers"] + sum(fix$moved)
+    }
+
+    # 2. the names
+    if (nN > 0) {
+      # how bad a spot is when no spot by the line is clear. Under a label or a connector is
+      # worst of all: a name that is partly hidden is worse off than one that is whole but
+      # away from its line, so a name is never moved under a label to bring it to its line.
+      # Then not standing by its line at all; then how much of it is covered.
+      badness <- function(bx, by_line) (if (hit(bx)) 1000 else 0) + .overlap_area(bx, L) + 3 * .line_inside(bx, all_connectors()) + if (by_line) 0 else 60
+      for (round in 1:3) {
+        changed <- FALSE
+        for (i in seq_len(nN)) {
+          b <- N[i, ]
+          if (!hit(b) && !cut_off(b) && beside(i)) next
+          xs <- spots_of[[i]]
+          take <- function(x, side, bx) list(x = x, side = side, bx = bx)
+          found <- NULL
+          # the nearest clear spot along the run: just above the line, else just below it
+          for (side in c("above", "below")) {
+            for (x in xs) {
+              bx <- box_at(i, x, side)
+              if (inside(bx) && !hit(bx)) { found <- take(x, side, bx); break }
+            }
+            if (!is.null(found)) break
+          }
+          if (is.null(found) && nL > 0) {
+            # none: make room over the middle of the run by moving the label(s) in the way,
+            # those on the spot and those whose connector runs through it, each to a clean
+            # place (find_label_spot()). If one of them has no such place, they all stay.
+            for (x in xs[seq_len(min(3, length(xs)))]) {
+              bx <- box_at(i, x, "above")
+              if (!inside(bx)) next
+              in_way <- which(covers(bx) | crossed_by(bx))
+              if (length(in_way) == 0) next
+              was <- list(L = L, conn = conn, moved = label_moved, far = label_far)
+              keep_off <- rbind(name_room(except = i), bx)
+              ok <- TRUE
+              for (j in in_way) {
+                d <- find_label_spot(L[j, ], around(j, keep_off))
+                if (is.null(d)) { ok <- FALSE; break }
+                move_label(j, d)
+              }
+              if (ok && !hit(bx)) {
+                found <- take(x, "above", bx)
+                tally["labels_moved_for_names"] <- tally["labels_moved_for_names"] + sum(!was$moved[in_way])
+                break
+              }
+              L <- was$L; conn <- was$conn; label_moved <- was$moved; label_far <- was$far      # no room made: the labels stay
+            }
+          }
+          if (is.null(found)) {
+            # still none. Over the first choice, starting above the label(s) in the way...
+            x <- xs[1]; bx <- box_at(i, x, "above")
+            for (step in 1:5) {
+              over <- L[covers(bx), , drop = FALSE]
+              if (nrow(over) == 0) break
+              bx <- c(bx[1], min(over[, 2]) - 3 - len[i], bx[3], min(over[, 2]) - 3)
+            }
+            options <- list(list(x = x, side = "above", bx = bx, by_line = FALSE))
+            # ...or beside the line after all, where the least of the name is covered
+            for (side in c("above", "below")) for (x in xs) {
+              bx <- box_at(i, x, side)
+              if (inside(bx)) options[[length(options) + 1]] <- list(x = x, side = side, bx = bx, by_line = TRUE)
+            }
+            options <- Filter(function(o) inside(o$bx), options)
+            if (length(options) > 0) {
+              cost <- vapply(options, function(o) badness(o$bx, o$by_line), numeric(1))
+              stay <- badness(b, beside(i)) + if (cut_off(b)) 1e6 else 0
+              if (min(cost) < stay - 0.5) found <- options[[which.min(cost)]][c("x", "side", "bx")]
+            }
+          }
+          if (is.null(found) || max(abs(found$bx - b)) < 0.01) next
+          N[i, ] <- found$bx; now_x[i] <- found$x; now_side[i] <- found$side
+          new_spot[[i]] <- data.frame(ghost_run_id = here$ghost_run_id[i], name_x = found$x,
+                                      name_t = to_t(if (found$side == "above") found$bx[4] else found$bx[2]), name_side = found$side)
+          changed <- TRUE
         }
-        if (!is.null(found)) break
+        if (!changed) break
       }
-      if (is.null(found)) {
-        # no clear spot beside the run: over the first choice, starting above the label(s) in the way
-        x <- xs[1]; bx <- box_at(x, "above")
-        for (step in 1:5) {
-          over <- L[bx[1] < L[, 3] - 0.3 & L[, 1] < bx[3] - 0.3 & bx[2] < L[, 4] - 0.3 & L[, 2] < bx[4] - 0.3, , drop = FALSE]
-          if (nrow(over) == 0) break
-          bx <- c(bx[1], min(over[, 2]) - 3 - len, bx[3], min(over[, 2]) - 3)
-        }
-        if (!hit(bx) && inside(bx)) found <- as_spot(x, "above", bx)
+      # the names that end somewhere else than they started (one moved and moved back does not count)
+      got <- !vapply(new_spot, is.null, logical(1)) & apply(abs(N - N0), 1, max) >= 0.01
+      if (any(got)) name_spots[[length(name_spots) + 1]] <- do.call(rbind, new_spot[got])
+      tally["names_moved"] <- tally["names_moved"] + sum(got)
+      for (i in seq_len(nN)) {
+        if (!beside(i)) tally["names_off_line"] <- tally["names_off_line"] + 1L
+        else if (now_side[i] == "below") tally["names_below"] <- tally["names_below"] + 1L
       }
-      if (is.null(found)) found <- best             # still nothing clear: the spot where the least of the name is covered
-      if (!is.null(found)) spots[[length(spots) + 1]] <- found
+    }
+
+    if (nL > 0) {
+      lab$fx <- lab$fx + (L[, 1] - L0[, 1]) / cl$w; lab$fy <- lab$fy - (L[, 2] - L0[, 2]) / cl$h
+      lab$moved <- label_moved; lab$moved_pt <- sqrt((L[, 1] - L0[, 1])^2 + (L[, 2] - L0[, 2])^2)
+      label_spots[[length(label_spots) + 1]] <- lab[, c("stint_id", "position", "label", "fx", "fy", "moved", "moved_pt")]
     }
   }
-  if (length(spots) == 0) NULL else do.call(rbind, spots)
+  label_spots <- if (length(label_spots) == 0) NULL else do.call(rbind, label_spots)
+  list(label_spots = label_spots,
+       name_spots = if (length(name_spots) == 0) NULL else do.call(rbind, name_spots),
+       tally = as.list(tally))
 }
 
-# After the final drawing: how many names still touch a top player's label box, and how
-# many are cut by the edge of their panel. render.R records both in the manifest and the
-# output check refuses a build with a name cut off.
-count_name_problems <- function(svg_file, height_pt) {
-  svg <- readLines(svg_file, warn = FALSE, encoding = "UTF-8")
-  clip <- .svg_panels(svg, height_pt)
-  on_label <- 0L; cut <- 0L
-  for (k in seq_len(nrow(clip))) {
-    boxes <- .svg_boxes(clip$body[[k]]); L <- boxes$labels; N <- boxes$names
-    for (i in seq_len(nrow(N))) {
-      b <- N[i, ]
-      if (nrow(L) > 0 && any(b[1] < L[, 3] - 0.3 & L[, 1] < b[3] - 0.3 & b[2] < L[, 4] - 0.3 & L[, 2] < b[4] - 0.3)) on_label <- on_label + 1L
-      if (b[2] < clip$y[k] || b[4] > clip$y[k] + clip$h[k] || b[1] < clip$x[k] || b[3] > clip$x[k] + clip$w[k]) cut <- cut + 1L
-    }
-  }
-  list(names_on_labels = on_label, names_cut = cut)
-}
-
-# The team chart with its gap-year names settled (see above): what the site renders
-generate_team_position_plot_settled <- function(...) {
-  p <- generate_team_position_plot(...)
-  spots <- settle_gap_names(p)
-  if (is.null(spots)) return(p)
-  p2 <- generate_team_position_plot(..., name_spots = spots)
-  attr(p2, "names_moved") <- nrow(spots)
+# The team chart with its labels and gap-year names settled (see above): what the site renders
+generate_team_position_plot_settled <- function(..., width = 20) {
+  key <- new_label_key()
+  p <- generate_team_position_plot(..., label_record = key)
+  s <- settle_team_chart(p, key, width = width)
+  p2 <- generate_team_position_plot(..., name_spots = s$name_spots, label_spots = s$label_spots)
+  attr(p2, "settled") <- s$tally
+  attr(p2, "names_moved") <- s$tally$names_moved
+  attr(p2, "labels_moved") <- if (is.null(s$label_spots)) 0L else sum(s$label_spots$moved)
+  attr(p2, "label_spots") <- s$label_spots
   p2
 }
 

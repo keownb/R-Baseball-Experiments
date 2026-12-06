@@ -16,6 +16,7 @@ library(Lahman)
 
 source("supplemental_data.R")
 source("fangraphs_data.R")
+source("label_repair.R")     # where the top players' labels go (needs ggrepel)
 
 # =============================================================================
 # FRANCHISE MAPPING - every team code and season to one of the current 30
@@ -517,7 +518,9 @@ generate_franchise_war_plot <- function(
     show_awards = FALSE,
     award_data = NULL,       # Required if show_awards = TRUE
     show_postseason = FALSE,
-    layer_marks = FALSE      # TRUE for the site's SVGs: see SWITCHABLE LAYERS
+    layer_marks = FALSE,     # TRUE for the site's SVGs: see SWITCHABLE LAYERS
+    label_record = NULL,     # note where the labels are drawn, under this key (label_repair.R)
+    label_spots = NULL       # where to draw each label instead of laying them out: see settle_labels() in label_repair.R
 ) {
   
   war_data <- war_data %>% mutate(franchise = franchise_map(team_ID, year_ID))
@@ -760,14 +763,28 @@ generate_franchise_war_plot <- function(
   
   # Labels (after awards/postseason so labels render on top): one per player and
   # club, at the end of his last season there
-  p <- p + geom_label_repel(
-    data = filter(top_plot_data, year_ID == max_year),
-    aes(x = year_ID + SEASON_HALF, label = name_label, color = franchise),
+  # ggrepel lays the labels out; a label it puts on an award marker is then moved off
+  # it (generate_franchise_war_plot_settled(), label_repair.R), and the chart is built
+  # again with every label's place given (label_spots). max.overlaps = Inf: ggrepel
+  # leaves out a label that overlaps more than max.overlaps things, and a top player
+  # without his label is worse than a crowded one (none was ever left out at the old
+  # limit of 15, so this changes no chart). max.time = 5: the layout stops by itself
+  # within a few hundredths of a second; ggrepel's half-second limit, on a loaded
+  # machine, would have been the one thing here that depends on the clock.
+  label_rows <- filter(top_plot_data, year_ID == max_year)
+  label_aes <- aes(x = year_ID + SEASON_HALF, label = name_label, color = franchise)
+  if (!is.null(label_spots)) {
+    label_rows <- label_rows %>% left_join(label_spots %>% select(franchise, player_ID, fx, fy), by = c("franchise", "player_ID"))
+    if (anyNA(label_rows$fx)) stop("label_spots has no place for ", sum(is.na(label_rows$fx)), " label(s)")
+    label_aes <- aes(x = year_ID + SEASON_HALF, label = name_label, color = franchise, fx = fx, fy = fy)
+  }
+  p <- p + geom_label_placed(
+    data = label_rows, mapping = label_aes,
     size = 2.2, fill = alpha("white", 0.85), label.size = 0,
     segment.size = 0.3, segment.alpha = 0.5,
-    max.overlaps = 15, nudge_y = 3,
+    max.overlaps = Inf, max.time = 5, nudge_y = 3,
     box.padding = 0.15, point.padding = 0.1,
-    min.segment.length = 0.2, seed = LABEL_SEED
+    min.segment.length = 0.2, seed = LABEL_SEED, record = label_record
   )
   
   # Scales, facets, theme
@@ -825,6 +842,7 @@ generate_franchise_war_plot <- function(
   
   attr(p, "top_players") <- top_summary
   attr(p, "start_year") <- start_year
+  attr(p, "label_rows") <- label_rows %>% transmute(franchise, player_ID, label = name_label)
   attr(p, "meta") <- list(
     max_year = end_year, caption = paste0("Source: ", war_source_label(), " WAR + Lahman"),
     n_top = nrow(top_summary),
@@ -836,6 +854,23 @@ generate_franchise_war_plot <- function(
       postseason = if (show_postseason && exists("all_postseason", inherits = FALSE) && !is.null(all_postseason)) nrow(all_postseason) else 0L))
   
   return(p)
+}
+
+# when ggrepel joins a grid label to its point (the label layer's min.segment.length and point.padding)
+GRID_CONNECTORS <- connector_rule(min.segment.length = 0.2, point.padding = 0.1)
+
+# The grid chart with its labels moved off the award markers (label_repair.R): what
+# the site renders. Every label is drawn at the place ggrepel gave it in the first
+# drawing, or at its new place if it had to move.
+generate_franchise_war_plot_settled <- function(..., width = 20, height = 24) {
+  key <- new_label_key()
+  p <- generate_franchise_war_plot(..., label_record = key)
+  spots <- settle_labels(p, key, width, height, id_cols = c("franchise", "player_ID"), seg = GRID_CONNECTORS)
+  if (is.null(spots)) return(generate_franchise_war_plot(...))      # a chart without labels
+  p2 <- generate_franchise_war_plot(..., label_spots = spots)
+  attr(p2, "labels_moved") <- sum(spots$moved)
+  attr(p2, "label_spots") <- spots
+  p2
 }
 
 # =============================================================================
