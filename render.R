@@ -97,7 +97,7 @@ render_job <- function(job) {
       } else {
         # the site's charts get their labels moved off the award markers (a second pass:
         # see label_repair.R); the landing-card PNG is drawn in one pass
-        grid_plot <- if (isTRUE(job$lm)) function(...) generate_franchise_war_plot_settled(..., width = PLOT_WIDTH, height = GRID_HEIGHT) else generate_franchise_war_plot
+        grid_plot <- if (isTRUE(job$lm)) function(...) generate_franchise_war_plot_settled(..., width = PLOT_WIDTH, height = GRID_HEIGHT, last_resort = isTRUE(job$lr)) else generate_franchise_war_plot
         p <- grid_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf,
           variable_width = job$vw, pos_year_stats = if (job$vw) pos_year_stats else NULL,
           show_awards = job$sa, award_data = if (job$sa) award_data else NULL, show_postseason = job$sp,

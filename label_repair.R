@@ -13,10 +13,13 @@
 # line, is then moved to the nearest clean place, if it has one: a place where it
 # hides no marker, label, name or line and where nobody could doubt whose label it is
 # (find_label_spot() has the rules, which are stricter the further the label goes). A
-# label with no such place stays where it is. Every other label stays exactly where
-# ggrepel put it. The chart is then built again with every label's place given, so
-# nothing is laid out a second time: what is drawn is ggrepel's own label, box and
-# connector, at the recorded place or the new one.
+# label with no such place stays where it is. (One exception, on the grid's pitchers
+# view: where it hides part of another label's name, one of the two moves all the
+# same, to the place by the end of its own line where it newly covers least, though
+# it lie on a line or an All-Star dot there: "as a last resort" in find_label_spot().)
+# Every other label stays exactly where ggrepel put it. The chart is then built again
+# with every label's place given, so nothing is laid out a second time: what is drawn
+# is ggrepel's own label, box and connector, at the recorded place or the new one.
 
 # =============================================================================
 # THE GEOM: ggrepel's labels, recorded as drawn, or drawn at given places
@@ -367,15 +370,18 @@ geom_label_placed <- function(mapping = NULL, data = NULL, ..., nudge_x = 0, nud
 # of the lower one's name. It does if it covers the lettering (the boxes `letters`, one
 # per label: .svg_panel_marks()) over three points of its width or more, about one
 # letter, and a quarter of its height or more; two boxes can overlap by their margins
-# with both names plain to read.
+# with both names plain to read. "clips": it covers more than LETTER_CLIP_PT of the
+# lettering's width (and that quarter of its height): part of a letter is gone, which is
+# what the site's QA counts as lettering hidden.
 .label_overlaps <- function(L, letters) {
-  out <- matrix(integer(0), ncol = 3, dimnames = list(NULL, c("lower", "upper", "hides")))
+  out <- matrix(integer(0), ncol = 4, dimnames = list(NULL, c("lower", "upper", "hides", "clips")))
   n <- nrow(L)
   if (n < 2) return(out)
   for (i in seq_len(n - 1)) for (j in (i + 1):n) {
     if (min(L[i, 3], L[j, 3]) - max(L[i, 1], L[j, 1]) > 0.5 && min(L[i, 4], L[j, 4]) - max(L[i, 2], L[j, 2]) > 0.5) {
       w <- min(letters[i, 3], L[j, 3]) - max(letters[i, 1], L[j, 1]); h <- min(letters[i, 4], L[j, 4]) - max(letters[i, 2], L[j, 2])
-      out <- rbind(out, c(i, j, as.integer(w >= 3 && h >= 0.25 * (letters[i, 4] - letters[i, 2]))))
+      tall <- h >= 0.25 * (letters[i, 4] - letters[i, 2])
+      out <- rbind(out, c(i, j, as.integer(w >= 3 && tall), as.integer(w > LETTER_CLIP_PT && tall)))
     }
   }
   out
@@ -447,6 +453,9 @@ NEW_TOUCH_PT <- 0.5         # ... and a label that moves may touch no more of an
 LINK_TOUCH_PT <- 0.05       # a connector "touches" a line or another connector when the two strokes overlap by more than this (TOUCH_TOLERANCE of the site's QA, qa/checks/outcomes.py)
 OWN_LINE_END_PT <- 0.6      # ... and a line is the label's own when it has an end this near the label's point (the QA's OWN_LINE_END)
 LINK_SURE_PT <- 0.05        # .connector() gives ggrepel's connector to a few hundredths of a point: what turns on a hair is decided to the strict side by this much
+LETTER_CLIP_PT <- 0.5       # a label clips another's name when it covers more of the lettering's width than this (the QA's HIDDEN_TOLERANCE)
+LAST_RESORT_GAP_PT <- 6     # as a last resort, how far from its own point a label may come to stand (half a label's height), if ggrepel did not draw it further off
+LAST_RESORT_DOT_PT <- 10    # ... and what an All-Star dot newly under it costs, in points of distance (a point of line newly under it costs one)
 
 # The nearest clean place for the label whose box is b, or NULL if it has none
 # within reach. A label is only ever moved to a clean place; with none, it stays
@@ -517,8 +526,23 @@ LINK_SURE_PT <- 0.05        # .connector() gives ggrepel's connector to a few hu
 # Among the clean places, one costs the distance from where the label is now, plus the
 # points by which it takes the label further from its own point. The cheapest wins (the
 # nearer of two equals).
+# As a last resort (last_resort = TRUE; repair_panel_labels() asks for it, on the charts
+# that allow it, for two labels one of which hides part of the other's name, when
+# neither has a clean place): a name that cannot be read is worse than a label on a
+# line, which is where ggrepel itself leaves about one label in four. So the label may
+# then take a place where it lies on a player line or an All-Star dot that it did not
+# touch before (around$marker_gold says which markers are MVP and Cy Young markers,
+# around$marker_shape gives their shapes). Nothing else is given up: it stays in the
+# panel and above zero, clear of every other label, every gap-year name and gap-year
+# line, every MVP and Cy Young marker and the end of every other player's line, and its
+# connector keeps every rule above. And it stays by the end of its own line, no further
+# from its point than LAST_RESORT_GAP_PT (or than ggrepel drew it): the far places, on a
+# longer connector across the other lines, free one name and leave a label that reads
+# as somebody else's. Such a place costs, on top of the distance, the points of line
+# newly under the label and LAST_RESORT_DOT_PT for each All-Star dot newly under it, so
+# the label goes where it covers least.
 # Returns c(dx, dy) in points, with what the place costs as attribute "cost", or NULL.
-find_label_spot <- function(b, around, reach = LABEL_REACH_PT, step = 1.5, strict = TRUE) {
+find_label_spot <- function(b, around, reach = LABEL_REACH_PT, step = 1.5, strict = TRUE, last_resort = FALSE) {
   cl <- around$cl; seg <- around$seg; anchor <- around$anchor
   g <- seq(-reach, reach, by = step)
   off <- expand.grid(dx = g, dy = g)
@@ -527,7 +551,10 @@ find_label_spot <- function(b, around, reach = LABEL_REACH_PT, step = 1.5, stric
   off <- off[order(off$d, off$dy, off$dx), ]
   C <- cbind(b[1] + off$dx, b[2] + off$dy, b[3] + off$dx, b[4] + off$dy)
   ok <- C[, 1] >= cl$x + 1 & C[, 3] <= cl$x + cl$w - 1 & C[, 2] >= cl$y + 1 & C[, 4] <= around$zero_y
-  for (h in list(list(around$markers, MARKER_CLEAR_PT), list(around$labels, LABEL_CLEAR_PT), list(around$names, NAME_CLEAR_PT))) {
+  # the markers it keeps clear of: all of them, or as a last resort the MVP and Cy Young markers only
+  M <- around$markers
+  gold <- if (last_resort && length(around$marker_gold) == nrow(M)) around$marker_gold else rep(TRUE, nrow(M))
+  for (h in list(list(M[gold, , drop = FALSE], MARKER_CLEAR_PT), list(around$labels, LABEL_CLEAR_PT), list(around$names, NAME_CLEAR_PT))) {
     if (nrow(h[[1]]) > 0) ok[ok] <- !.boxes_hit(C[ok, , drop = FALSE], h[[1]], h[[2]])
   }
   # not on the end of another player's line (3 points clear of its point)
@@ -557,8 +584,11 @@ find_label_spot <- function(b, around, reach = LABEL_REACH_PT, step = 1.5, stric
   }
   link_drawn <- link_to(drawn, .connector(anchor, drawn, cl, seg))$to_point - seg$point_r
   far_links <- if (is.null(around$far_links)) .no_boxes else around$far_links
-  M <- around$markers
-  other_markers <- M[!(M[, 1] - 1 <= anchor[1] & anchor[1] <= M[, 3] + 1 & M[, 2] - 1 <= anchor[2] & anchor[2] <= M[, 4] + 1), , drop = FALSE]
+  other_markers <- M[gold & !(M[, 1] - 1 <= anchor[1] & anchor[1] <= M[, 3] + 1 & M[, 2] - 1 <= anchor[2] & anchor[2] <= M[, 4] + 1), , drop = FALSE]
+  # as a last resort: the All-Star dots under a box, and how many were under the label where ggrepel drew it
+  dots_under <- function(bx) sum(vapply(which(!gold), function(j) .marker_under(bx, around$marker_shape[[j]]), logical(1)))
+  dots_drawn <- if (last_resort) dots_under(drawn) else 0
+  gap_drawn <- .gap_to_point(anchor, drawn)
   # what the label's connector may touch: its own line; the other players' lines that its
   # connector touched where ggrepel drew the label (met_lines: where, may_touch: those lines
   # whole); and the other labels' connectors that its connector touches where it stands now
@@ -575,19 +605,25 @@ find_label_spot <- function(b, around, reach = LABEL_REACH_PT, step = 1.5, stric
     cn <- .connector(anchor, bx, cl, seg)
     away <- .gap_to_point(anchor, bx)
     if (is.null(cn) && away > seg$min_len) next                    # off to one side, and ggrepel would draw no connector
+    if (last_resort && away > max(LAST_RESORT_GAP_PT, gap_drawn)) next   # as a last resort: by the end of its own line only
     if (any(.lengths_inside(bx, around$connectors) > 1)) next
     if (nrow(far_links) > 0) {                                     # the white promised to a label that went far
       if (any(.lengths_inside(bx + c(-1, -1, 1, 1) * (LINK_AIR_PT + link_half + LABEL_EDGE_PT), far_links) > 0)) next
       if (!is.null(cn) && (.segments_crossed(cn, far_links) > 0 || any(.segment_gaps(cn, far_links) < LINK_CLEAR_PT + 2 * link_half))) next
     }
-    if (any(.lengths_inside(bx, all_lines, touch_reach) > touched + NEW_TOUCH_PT)) next   # on or against a line it was not on
+    on_lines <- .lengths_inside(bx, all_lines, touch_reach)        # of each line, the length under the box or against it
     far <- strict && sqrt((bx[1] - drawn[1])^2 + (bx[2] - drawn[2])^2) > SHORT_REACH_PT    # further than a short step from where it was drawn
-    if (far) {
-      if (.line_inside(bx + c(-1, -1, 1, 1), all_lines) > 1) next  # on a line, or against one
-    } else {
+    if (last_resort) {
       if (.line_inside(bx, around$gap_lines) > 1) next             # on a gap-year line
+    } else {
+      if (any(on_lines > touched + NEW_TOUCH_PT)) next             # on or against a line it was not on
+      if (far) {
+        if (.line_inside(bx + c(-1, -1, 1, 1), all_lines) > 1) next  # on a line, or against one
+      } else {
+        if (.line_inside(bx, around$gap_lines) > 1) next             # on a gap-year line
+      }
+      if (away > seg$min_len && .line_inside(bx + c(-4, -4, 4, 4), all_lines) > 0) next   # away from its point: in the open only
     }
-    if (away > seg$min_len && .line_inside(bx + c(-4, -4, 4, 4), all_lines) > 0) next     # away from its point: in the open only
     # the link: the connector, or the short straight way from the point to the box
     link <- link_to(bx, cn); lk <- link$lk
     if (!is.null(lk)) {
@@ -616,6 +652,8 @@ find_label_spot <- function(b, around, reach = LABEL_REACH_PT, step = 1.5, stric
       if (any(gap < 2 * link_half - LINK_TOUCH_PT + LINK_SURE_PT & (!met_links | gap < LINK_SURE_PT))) next
     }
     cost <- off$d[i] + max(0, away - was_away)
+    # as a last resort: plus what it newly covers
+    if (last_resort) cost <- cost + sum(pmax(0, on_lines - touched)) + LAST_RESORT_DOT_PT * max(0, dots_under(bx) - dots_drawn)
     if (cost < best_cost) { best_cost <- cost; best <- i }
   }
   if (is.na(best)) NULL else structure(c(dx = off$dx[best], dy = off$dy[best]), cost = best_cost)
@@ -629,27 +667,34 @@ find_label_spot <- function(b, around, reach = LABEL_REACH_PT, step = 1.5, stric
 #   1. a label that covers an MVP or Cy Young marker: anywhere within reach;
 #   2. two labels that overlap each other: the one of the two with the cheaper clean
 #      place moves, anywhere within reach if one hides part of the other's name, a
-#      short step only (SHORT_REACH_PT) if they overlap by their margins;
+#      short step only (SHORT_REACH_PT) if they overlap by their margins. If neither has
+#      a clean place and one clips the other's name (part of a letter or more is
+#      covered), then on a chart that allows it (last_resort = TRUE: see
+#      LAST_RESORT_VIEWS in pipeline_jobs.R) they are asked again as a last resort
+#      (find_label_spot()): the one with the cheaper place by the end of its own line
+#      moves there, on a line or an All-Star dot if it must;
 #   3. a label that covers an All-Star dot: a short step only.
-# A label with no clean place stays where ggrepel put it: in a crowded panel the only
-# free room is far from the label's own line, and a label over there, on a long
+# Otherwise a label with no clean place stays where ggrepel put it: in a crowded panel
+# the only free room is far from the label's own line, and a label over there, on a long
 # connector across the other lines, is harder to read than a marker that is covered.
 # L: label boxes, as drawn (marks$labels); anchors: the point each label belongs to
 # (points); cl: the panel's rectangle; conn: each label's connector as drawn (a list,
 # NULL for none); names: boxes the labels must keep off for the gap-year names' sake.
-# Returns the boxes and connectors after the moves, which rows moved, and which of them
+# Returns the boxes and connectors after the moves, which rows moved, which of them
 # went further than a short step (their connectors are owed the far label's white by
-# whatever moves later).
-repair_panel_labels <- function(L, anchors, marks, cl, seg, zero_y, conn, names = .no_boxes) {
+# whatever moves later), and which were placed as a last resort.
+repair_panel_labels <- function(L, anchors, marks, cl, seg, zero_y, conn, names = .no_boxes, last_resort = FALSE) {
   moved <- rep(FALSE, nrow(L)); far <- rep(FALSE, nrow(L))     # far: further than a short step from where it was drawn
+  last <- rep(FALSE, nrow(L))                                  # placed as a last resort
   drawn <- L
-  spot <- function(i, reach) {
+  spot <- function(i, reach, resort = FALSE) {
     around <- list(cl = cl, zero_y = zero_y, anchor = anchors[i, ], seg = seg, drawn = drawn[i, ], markers = marks$markers,
+                   marker_gold = marks$marker_gold, marker_shape = marks$marker_shape,
                    labels = L[-i, , drop = FALSE], anchors = anchors[-i, , drop = FALSE], connectors = .bind_connectors(conn[-i]),
                    names = names, lines = marks$lines, gap_lines = marks$gap_lines, dotted = marks$dotted,
                    line_w = marks$line_w, dotted_w = marks$dotted_w, link_w = .link_width(marks),
                    far_links = .bind_connectors(conn[setdiff(which(far), i)]))
-    find_label_spot(L[i, ], around, reach = reach)
+    find_label_spot(L[i, ], around, reach = reach, last_resort = resort)
   }
   move <- function(i, d) {
     L[i, ] <<- L[i, ] + c(d[["dx"]], d[["dy"]], d[["dx"]], d[["dy"]]); moved[i] <<- TRUE
@@ -670,14 +715,16 @@ repair_panel_labels <- function(L, anchors, marks, cl, seg, zero_y, conn, names 
     i <- pairs[1, 1]; j <- pairs[1, 2]
     reach <- if (pairs[1, "hides"] == 1) LABEL_REACH_PT else SHORT_REACH_PT
     di <- spot(i, reach); dj <- spot(j, reach)
+    resort <- last_resort && is.null(di) && is.null(dj) && pairs[1, "clips"] == 1
+    if (resort) { di <- spot(i, reach, resort = TRUE); dj <- spot(j, reach, resort = TRUE) }
     if (is.null(di) && is.null(dj)) { stuck <- c(stuck, paste(i, j)); next }
-    if (is.null(dj) || (!is.null(di) && attr(di, "cost") <= attr(dj, "cost"))) move(i, di) else move(j, dj)
+    if (is.null(dj) || (!is.null(di) && attr(di, "cost") <= attr(dj, "cost"))) { move(i, di); last[i] <- resort } else { move(j, dj); last[j] <- resort }
   }
   for (i in which(on$dot & !on$gold & !moved)) {
     d <- spot(i, SHORT_REACH_PT)
     if (!is.null(d)) move(i, d)
   }
-  list(labels = L, moved = moved, connectors = conn, far = far)
+  list(labels = L, moved = moved, connectors = conn, far = far, last_resort = last)
 }
 # The width the labels' connectors are drawn at in this panel (ggrepel draws them all alike), if it has any
 .link_width <- function(marks) if (length(marks$connector_w) > 0) stats::median(marks$connector_w) else NA_real_
@@ -786,17 +833,18 @@ read_drawn_labels <- function(p, key, width, height, seg) {
 }
 .xml_escape <- function(x) gsub(">", "&gt;", gsub("<", "&lt;", gsub("&", "&amp;", x, fixed = TRUE), fixed = TRUE), fixed = TRUE)
 
-# The 30-team grid: move the labels that cover a marker or each other (repair_panel_labels()).
+# The 30-team grid: move the labels that cover a marker or each other (repair_panel_labels();
+# last_resort: whether a label that clips another's name may move onto a line to free it).
 # Returns one row per label: the id columns, fx, fy (where to draw it) and whether it
 # moved; NULL if the chart has no labels.
-settle_labels <- function(p, key, width, height, id_cols, seg) {
+settle_labels <- function(p, key, width, height, id_cols, seg, last_resort = FALSE) {
   panels <- read_drawn_labels(p, key, width, height, seg)
   out <- list()
   for (pn in panels) {
     here <- pn$rows
     if (nrow(here) == 0) next
     cl <- pn$clip
-    res <- repair_panel_labels(pn$marks$labels, cbind(here$px, here$py), pn$marks, cl, seg, pn$zero_y, pn$connectors)
+    res <- repair_panel_labels(pn$marks$labels, cbind(here$px, here$py), pn$marks, cl, seg, pn$zero_y, pn$connectors, last_resort = last_resort)
     dx <- (res$labels[, 1] - pn$marks$labels[, 1]); dy <- (res$labels[, 2] - pn$marks$labels[, 2])
     here$fx <- here$fx + dx / cl$w; here$fy <- here$fy - dy / cl$h
     here$moved <- res$moved; here$moved_pt <- sqrt(dx^2 + dy^2)

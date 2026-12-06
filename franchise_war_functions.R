@@ -602,9 +602,12 @@ generate_franchise_war_plot <- function(
     left_join(top_players, by = c("franchise", "player_ID")) %>%
     mutate(is_top = replace_na(is_top, FALSE))
   
+  # A label says the player's position only where the labelled players of the chart
+  # hold more than one (the all-players and batters charts); on the pitchers chart
+  # every label would end in " (P)"
   plot_data <- WAR_cum %>%
     filter(year_ID >= start_year) %>%
-    mutate(name_label = if (is.null(position_filter)) {
+    mutate(name_label = if (is.null(position_filter) && n_distinct(primary_pos[is_top]) > 1) {
       paste0(name_common, " (", primary_pos, ")")
     } else {
       name_common
@@ -861,11 +864,13 @@ GRID_CONNECTORS <- connector_rule(min.segment.length = 0.2, point.padding = 0.1)
 
 # The grid chart with its labels moved off the award markers (label_repair.R): what
 # the site renders. Every label is drawn at the place ggrepel gave it in the first
-# drawing, or at its new place if it had to move.
-generate_franchise_war_plot_settled <- function(..., width = 20, height = 24) {
+# drawing, or at its new place if it had to move. last_resort: whether a label that
+# clips another label's name may move onto a line to free it (LAST_RESORT_VIEWS in
+# pipeline_jobs.R).
+generate_franchise_war_plot_settled <- function(..., width = 20, height = 24, last_resort = FALSE) {
   key <- new_label_key()
   p <- generate_franchise_war_plot(..., label_record = key)
-  spots <- settle_labels(p, key, width, height, id_cols = c("franchise", "player_ID"), seg = GRID_CONNECTORS)
+  spots <- settle_labels(p, key, width, height, id_cols = c("franchise", "player_ID"), seg = GRID_CONNECTORS, last_resort = last_resort)
   if (is.null(spots)) return(generate_franchise_war_plot(...))      # a chart without labels
   p2 <- generate_franchise_war_plot(..., label_spots = spots)
   attr(p2, "labels_moved") <- sum(spots$moved)

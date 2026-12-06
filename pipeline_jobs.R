@@ -37,6 +37,15 @@ GRID_POSITIONS <- list(
 Z_POSITIONS <- c("C", "1B", "2B", "SS", "3B", "OF", "SP", "RP")
 GRID_ZSCORE <- FALSE
 
+# The grid views on which a label that clips another label's name and has no clean place
+# to go may, as a last resort, move onto a player line or an All-Star dot by the end of
+# its own line (find_label_spot() in label_repair.R). The pitchers view only: when its
+# labels lost their " (P)" in December 2026, the shorter labels left three names clipped
+# that had been whole, and this frees them. Whether the other views get the rule is for
+# the site's owner to say (measured then on their 120 charts: it would free 69 of the 86
+# names that another label half hides, by moving 81 labels on 57 charts).
+LAST_RESORT_VIEWS <- c("pitchers")
+
 # The layers a page can switch in a chart of each kind (see SWITCHABLE LAYERS in
 # franchise_war_functions.R); the validator checks every SVG has them.
 CHART_LAYERS <- list(grid = c("awards", "postseason"), breakdown = c("awards", "postseason", "names"))
@@ -80,7 +89,7 @@ grid_jobs <- function(src, root = "docs", ext = "svg") {
           kind = "grid", id = sprintf("%s%s", bn, wm$n),
           fname = file.path(dirs$plots, sprintf("%s%s.%s", bn, wm$n, ext)),
           sn = pc$source, tl = pc$label, era = era, pf = pc$filter,
-          vw = wm$vw, sa = TRUE, sp = TRUE, lm = TRUE)
+          vw = wm$vw, sa = TRUE, sp = TRUE, lm = TRUE, lr = pos_name %in% LAST_RESORT_VIEWS)
       }
       jobs[[length(jobs) + 1]] <- list(
         kind = "grid_csv", id = paste0(bn, ".csv"),
