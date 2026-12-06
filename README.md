@@ -108,6 +108,7 @@ the place it had in the first drawing, or at its new one.
 ```bash
 ./build.sh            # refresh data, validate, render both WAR sources, validate outputs, install into docs/
 ./build.sh --deploy   # ...and `npx wrangler deploy`, then verify the live site matches docs/
+./build.sh --from-stage --deploy   # check and deploy what the last build rendered (build/stage), under that build's stamp
 ```
 
 `build.sh` runs these steps and stops at the first failure:
@@ -145,6 +146,9 @@ the place it had in the first drawing, or at its new one.
    HTML pages can construct exists.
 5. **Install** — swap the staged directories into `docs/`.
 6. **Stamp** — bump the `?v=` cache-buster in both pages and write `docs/build.json`.
+   The stage keeps its build's stamp (`build/stage/BUILD_STAMP`): installed or deployed
+   again with `--from-stage` it goes out under that stamp with the build record it has,
+   so what is published is byte for byte what was built and checked.
 7. **Deploy** (with `--deploy`) and confirm the live `build.json`, the pages, the
    zoom library and, for each source built, two fixed charts plus three random
    ones match what is on disk, and that an old chart address redirects (retried
