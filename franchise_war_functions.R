@@ -1074,13 +1074,23 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
   # scaled to this season's number of games. Averaged as they stood, 2020 was held
   # to a mean that was two-thirds full seasons (1.32 WAR for outfielders against
   # 0.62 in 2020 itself), and 2019 and 2021 to one pulled down by 2020.
+  # Each season then counts in the average in proportion to its length (its number
+  # of games): the mean of a short season rests on fewer games and is noisier, and
+  # a season still being played (a few weeks of games after Opening Day) would
+  # otherwise count for a third of the average of the last full season and of its
+  # own. Until December 2026 the two or three seasons counted equally, and 2020's
+  # 60 games weighed as much in 2019's and 2021's average as a full season.
   # Two seasons count as the same length when the most games any club played are
   # within 3% of each other: under one schedule that number moves by a few games
   # from year to year (replayed ties, tie-breakers: 162 to 165 in full seasons
   # since 1961), while the smallest real shortening, the 1972 strike, is 3.8%.
+  # Such a neighbour is scaled by 1 and weighs exactly what this season weighs, so
+  # an average over seasons of one length is the plain average, to the last bit.
   MIN_POOL_SIZE <- 8
   SAME_LENGTH <- 0.03
   to_length <- function(from, to) { r <- to / from; if_else(abs(r - 1) > SAME_LENGTH, r, 1) }
+  # a neighbour's weight relative to this season's: its length over this season's
+  length_weight <- function(from, to) 1 / to_length(from, to)
   pos_year_stats <- pos_year_raw %>%
     left_join(season_scale, by = "yearID") %>%
     mutate(scale = coalesce(scale, 1)) %>%
@@ -1091,19 +1101,21 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
       next_year = lead(yearID),
       prev_mean = lag(mean_WAR) * to_length(lag(scale), scale),
       next_mean = lead(mean_WAR) * to_length(lead(scale), scale),
+      prev_w = length_weight(lag(scale), scale),
+      next_w = length_weight(lead(scale), scale),
       # Only include neighbors if they are exactly 1 year away
       has_prev = !is.na(prev_year) & (yearID - prev_year == 1),
       has_next = !is.na(next_year) & (next_year - yearID == 1),
       mean_WAR = case_when(
-        has_prev & has_next ~ (prev_mean + mean_WAR + next_mean) / 3,
-        has_prev            ~ (prev_mean + mean_WAR) / 2,
-        has_next            ~ (mean_WAR + next_mean) / 2,
+        has_prev & has_next ~ (prev_w * prev_mean + mean_WAR + next_w * next_mean) / (prev_w + 1 + next_w),
+        has_prev            ~ (prev_w * prev_mean + mean_WAR) / (prev_w + 1),
+        has_next            ~ (mean_WAR + next_w * next_mean) / (1 + next_w),
         TRUE                ~ mean_WAR
       ),
       # Use SD floor for tiny pools where sample variance is unreliable
       sd_WAR = if_else(n_players < MIN_POOL_SIZE, NA_real_, sd_WAR)
     ) %>%
-    select(-prev_year, -next_year, -prev_mean, -next_mean, -has_prev, -has_next) %>%
+    select(-prev_year, -next_year, -prev_mean, -next_mean, -prev_w, -next_w, -has_prev, -has_next) %>%
     ungroup() %>%
     mutate(sd_WAR = pmax(coalesce(sd_WAR, 0), 0.5), donor_scale = scale) %>%
     select(-scale) %>%

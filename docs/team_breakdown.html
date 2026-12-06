@@ -361,7 +361,7 @@
     </div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612052123" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612060832" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
       </div>
       <div class="pan-indicator" id="pan-indicator"><span>↓ Drag to see more positions ↓</span></div>
     </div>
@@ -415,7 +415,7 @@
         panzoom.pan(currentPan.x - e.deltaX, currentPan.y - e.deltaY, { animate: false });
       }
     });
-    resetBtn.addEventListener('click', () => panzoom.reset());
+    resetBtn.addEventListener('click', resetZoom);
 
     // Dismiss the "drag to see more" indicator on first pan or zoom
     const panIndicator = document.getElementById('pan-indicator');
@@ -427,6 +427,20 @@
 
     function resetZoom() {
       panzoom.reset({ animate: false });
+      // With contain: 'outside' the start scale can be above 1 (a phone's frame is taller than
+      // the chart at its width). reset() works out how far the chart may be moved from its size
+      // at the old scale, so the chart lands off the frame's top-left corner. Once the new scale
+      // is drawn, put the corner back (nothing to do at scale 1, as on a desktop window).
+      requestAnimationFrame(() => {
+        const scale = panzoom.getScale();
+        if (!(scale > 1.0001)) return;
+        panzoom.pan((scale - 1) * panzoomContainer.offsetWidth / 2, (scale - 1) * panzoomContainer.offsetHeight / 2, { animate: false });
+      });
+    }
+
+    // On a touch screen the hint should not talk about a mouse wheel
+    if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
+      document.querySelector('.zoom-hint').textContent = '🔍 Drag to pan · pinch to zoom';
     }
 
     // --- URL state: read params on load ---
@@ -534,7 +548,7 @@
 
       // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612052123`);
+      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612060832`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-names', !showNames);

@@ -1,0 +1,37 @@
+# allstar_corrections.csv: corrections to Lahman's AllstarFull table, applied by
+# apply_allstar_corrections() in supplemental_data.R where the pipeline loads the table,
+# so the grid, the team pages, the CSV files and the checks all see the same rows.
+#
+# Lahman's AllstarFull was compared with MLB's own list of All-Star selections (MLB Stats
+# API, awards ALAS and NLAS, 1933 to 2025) on 2026-12-05. MLB lists 8 selections that
+# Lahman lacks, and 2 players Lahman files under the club they had already left when the
+# game was played. Decision of 2026-12-05: fill the gaps from MLB's list. Nothing is
+# removed: Lahman's 49 rows for 1945 (no game was played) and its 5 other rows that MLB
+# does not list stay as they are.
+#
+# Columns
+#   change      add: a selection Lahman lacks. Skipped when the table already holds this
+#                    player and season (a later Lahman release that has it), so a dot is
+#                    never doubled.
+#               club: the club the player represented. Applied only to the row filed
+#                    under was_teamID (a Lahman release that has corrected it is left alone).
+#   playerID    Baseball-Reference id (the ids the site uses; Lahman ids are translated first)
+#   yearID      season
+#   teamID      Lahman team code of the club he represented that season
+#   lgID        league
+#   was_teamID  club rows only: the team code Lahman gives
+#   name        for the reader
+#   source      where the row comes from
+# An added row leaves gameNum, gameID, GP and startingPos empty, as the supplement rows
+# for seasons newer than Lahman do: the pipeline does not read them.
+change,playerID,yearID,teamID,lgID,was_teamID,name,source
+add,waitked01,1949,PHI,NL,,Eddie Waitkus,"MLB Stats API NLAS 1949 (game 1949-07-12), MLB person 123795"
+add,figgich01,2009,LAA,AL,,Chone Figgins,"MLB Stats API ALAS 2009 (game 2009-07-14), MLB person 408210; replaced the injured Evan Longoria, did not play"
+add,braunry02,2011,MIL,NL,,Ryan Braun,"MLB Stats API NLAS 2011 (game 2011-07-12), MLB person 460075; elected starter, did not play (injury)"
+add,mujiced01,2013,SLN,NL,,Edward Mujica,"MLB Stats API NLAS 2013 (game 2013-07-16), MLB person 465629; replacement for Adam Wainwright"
+add,greinza01,2018,ARI,NL,,Zack Greinke,"MLB Stats API NLAS 2018 (game 2018-07-17), MLB person 425844; replacement for Jon Lester"
+add,greinza01,2019,ARI,NL,,Zack Greinke,"MLB Stats API NLAS 2019 (game 2019-07-09), MLB person 425844; selected, did not play"
+add,minormi01,2019,TEX,AL,,Mike Minor,"MLB Stats API ALAS 2019 (game 2019-07-09), MLB person 501985; selected, did not play"
+add,stromma01,2019,TOR,AL,,Marcus Stroman,"MLB Stats API ALAS 2019 (game 2019-07-09), MLB person 573186; selected, did not play"
+club,walkeha01,1947,PHI,NL,SLN,Harry Walker,"MLB Stats API NLAS 1947 lists him with the Phillies: traded by the Cardinals on 1947-05-03, game on 1947-07-08"
+club,seaveto01,1977,CIN,NL,NYN,Tom Seaver,"MLB Stats API NLAS 1977 lists him with the Reds: traded by the Mets on 1977-06-15, game on 1977-07-19"

@@ -146,6 +146,19 @@ validate_war_data <- function(war_data, src = WAR_SOURCE, stop_on_failure = TRUE
   # appeared for that season (the plots keep it on the club he represented)
   as_noclub <- if (as_n > 0) sum(is.na(lahman_franchise(as_rows$teamID, as_rows$yearID))) else 0L
   rep <- check(rep, as_noclub == 0, sprintf("every %d All-Star row names the club represented (%d without)", max_year, as_noclub))
+  # The corrections of allstar_corrections.csv reached the table the charts read: each
+  # added selection is there exactly once, each corrected player sits on the corrected
+  # club only (both on the franchise of the file's team code)
+  as_fix <- read_allstar_corrections()
+  as_all <- ref_table("AllstarFull")
+  fix_ok <- vapply(seq_len(nrow(as_fix)), function(i) {
+    r <- as_all[as_all$playerID == as_fix$playerID[i] & as_all$yearID == as_fix$yearID[i], , drop = FALSE]
+    nrow(r) == 1 && identical(lahman_franchise(r$teamID, r$yearID), lahman_franchise(as_fix$teamID[i], as_fix$yearID[i]))
+  }, logical(1))
+  rep <- check(rep, all(fix_ok), sprintf("All-Star corrections applied: %d of %d added selections present once, %d of %d clubs corrected (wrong: %s)",
+               sum(fix_ok[as_fix$change == "add"]), sum(as_fix$change == "add"),
+               sum(fix_ok[as_fix$change == "club"]), sum(as_fix$change == "club"),
+               if (all(fix_ok)) "none" else paste(as_fix$name[!fix_ok], as_fix$yearID[!fix_ok], collapse = ", ")))
 
   # Duplicate rows in the feeds would double-count WAR. Baseball-Reference numbers a
   # player's stints, so a repeated stint is a duplicate. FanGraphs has no stints (the

@@ -170,6 +170,8 @@ closed seasons are cached permanently in `data_cache/supp_*_{year}.csv`
   that pull is short of Baseball-Reference's totals.
 - Positions, awards, All-Stars, postseason: the `Lahman` R package, with Lahman
   player ids rewritten to Baseball-Reference ids (they differ for ~500 players).
+  `allstar_corrections.csv` adds the 8 All-Star selections Lahman lacks and corrects
+  the club of 2 traded All-Stars, from MLB's own list (each row names its source).
 - Seasons newer than the installed Lahman release: MLB Stats API via
   `supplemental_data.R` (per-team fielding and games splits, awards, postseason series).
 

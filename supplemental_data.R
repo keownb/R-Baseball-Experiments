@@ -371,6 +371,35 @@ remap_lahman_ids <- function(d) {
   d
 }
 
+# Lahman's AllstarFull with the corrections of allstar_corrections.csv (selections it
+# lacks that MLB's own list has, and clubs it gives a traded player wrongly; the file
+# says each row's source). Ids are Baseball-Reference ids, so this runs after
+# remap_lahman_ids(). An addition the table already holds (a later Lahman release) is
+# skipped, and a club correction applies only to the row still filed under the old club.
+ALLSTAR_CORRECTIONS_FILE <- "allstar_corrections.csv"
+read_allstar_corrections <- function(path = ALLSTAR_CORRECTIONS_FILE) {
+  if (!file.exists(path)) stop("All-Star corrections file not found: ", path)
+  fix <- utils::read.csv(path, comment.char = "#", colClasses = "character",
+                         strip.white = TRUE, na.strings = "")
+  fix$yearID <- as.integer(fix$yearID)
+  bad <- !fix$change %in% c("add", "club") | is.na(fix$playerID) | is.na(fix$yearID) | is.na(fix$teamID) |
+    (fix$change == "club" & is.na(fix$was_teamID)) | is.na(fix$source)
+  if (any(bad)) stop("malformed row(s) in ", path, ": ", paste(which(bad), collapse = ", "))
+  fix
+}
+apply_allstar_corrections <- function(as_tab, fix = read_allstar_corrections()) {
+  for (i in which(fix$change == "club")) {
+    hit <- as_tab$playerID == fix$playerID[i] & as_tab$yearID == fix$yearID[i] &
+      as_tab$teamID == fix$was_teamID[i]
+    as_tab$teamID[hit] <- fix$teamID[i]
+    as_tab$lgID[hit]   <- fix$lgID[i]
+  }
+  add <- fix[fix$change == "add", c("playerID", "yearID", "teamID", "lgID")]
+  add <- add[!paste(add$playerID, add$yearID) %in% paste(as_tab$playerID, as_tab$yearID), , drop = FALSE]
+  if (nrow(add) > 0) as_tab <- bind_ref_rows(as_tab, add)
+  as_tab
+}
+
 # Lahman tables keyed by Baseball-Reference ids, with supplements appended for
 # every season the WAR feed has but Lahman lacks.
 load_reference_tables <- function(war_bat, war_pitch, refresh = FALSE) {
@@ -387,6 +416,7 @@ load_reference_tables <- function(war_bat, war_pitch, refresh = FALSE) {
     SeriesPost    = Lahman::SeriesPost
   )
   tabs <- lapply(tabs, function(d) remap_lahman_ids(mutate(d, across(where(is.factor), as.character))))
+  tabs$AllstarFull <- apply_allstar_corrections(tabs$AllstarFull)
   if (length(missing) == 0) {
     message(sprintf("Lahman %s covers through %d; no supplement needed.",
                     packageVersion("Lahman"), lahman_max))

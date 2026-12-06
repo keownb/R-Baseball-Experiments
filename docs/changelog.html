@@ -55,6 +55,52 @@
     <p class="subtitle">What changed, and when.</p>
 
     <div class="entry">
+      <h2>Eight missing All-Stars, short seasons weigh less in the positional average, and two fixes for phones</h2>
+      <div class="date">December 6, 2026</div>
+      <p>Two corrections to the data behind the charts, and two to the chart pages on a phone. No WAR
+         total and no ranking changes: the All-Star dots of ten selections and the widths of some lines
+         on the z-score charts do.</p>
+      <ul>
+        <li><strong>Eight All-Star selections that were missing are added.</strong> The All-Star dots come
+            from the Lahman database, which lacks eight selections that MLB's own list of All-Stars has:
+            Zack Greinke in 2018 and 2019 (Diamondbacks), Mike Minor in 2019 (Rangers), Marcus Stroman in
+            2019 (Blue Jays), Chone Figgins in 2009 (Angels), Ryan Braun in 2011 (Brewers), Edward Mujica
+            in 2013 (Cardinals) and Eddie Waitkus in 1949 (Phillies). Six of them get a dot wherever the
+            player is drawn as one of his club's top players. Mujica is on no chart, and Waitkus only as a
+            "best in gap years" line on the Phillies' breakdown; those lines carry no award markers.
+            Each added selection, with its source, is listed in the file
+            <code>allstar_corrections.csv</code> in the repository.</li>
+        <li><strong>Two All-Stars are on the club they played for.</strong> Harry Walker was traded from
+            the Cardinals to the Phillies on May 3, 1947, and Tom Seaver from the Mets to the Reds on
+            June 15, 1977, weeks before the game; Lahman filed both selections under their old club.
+            Seaver's 1977 dot leaves his Mets line and is on his Reds line on the charts that draw him
+            among the Reds' top players; Walker is on no chart.
+            Nothing else is taken out: the selections Lahman lists for 1945, when no game was played,
+            stay as they were.</li>
+        <li><strong>In the three-year average of the positional mean, each season counts by its
+            length.</strong> A line's width on the z-score charts compares a season with the average
+            player at his position, and that average is smoothed over the season and its two neighbours.
+            Until now the two or three seasons counted equally, so the 60 games of 2020 weighed as much
+            in the average for 2019 and 2021 as a full season. Now each season counts in proportion to
+            its number of games (a neighbour is still first scaled to this season's length). Of the
+            1,404 positional means in each source, 323 change, all in seasons next to a season of
+            another length (most seasons before 1905, 1917 to 1920, 1960 and 1961, 1971 to 1973, 1980 to 1982,
+            1993 to 1996, 2019 to 2021); the largest change is 0.20 WAR (starting pitchers of 1872, FanGraphs),
+            and around 2020 it is 0.15 WAR at most (designated hitters of 2019). The other 1,026 are
+            exactly what they were. Line widths change by 0.2 points at most in the charts we
+            compared. From Opening Day 2027 this also keeps a few weeks of the new season from counting
+            for a third of the average for 2026.</li>
+        <li><strong>On a phone, the chart now starts in its frame.</strong> Both chart pages used to open
+            with the chart pushed down inside its frame, an empty dark band above it and its lower part cut
+            off, until a finger moved it. It now opens with its top-left corner at the corner of the frame,
+            and again after a new chart is chosen or Reset Zoom is pressed. On a computer nothing changes.</li>
+        <li><strong>The hint above the chart fits a touch screen.</strong> On a phone or tablet it now reads
+            "Drag to pan, pinch to zoom" instead of talking about scrolling and the Ctrl key. On a computer
+            it says what it said before.</li>
+      </ul>
+    </div>
+
+    <div class="entry">
       <h2>Labels make way for award markers and gap-year names</h2>
       <div class="date">December 6, 2026</div>
       <p>A second pass over the labels of every chart. No number and no ranking changes, and a label
