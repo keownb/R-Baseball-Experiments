@@ -24,6 +24,7 @@
 suppressPackageStartupMessages({
   source("franchise_war_functions.R")
   source("team_position_breakdown.R")
+  source("render_job.R")
   source("pipeline_jobs.R")
   source("pipeline_checks.R")
 })
@@ -36,8 +37,6 @@ opt  <- function(flag, default) { i <- match(flag, args); if (is.na(i) || i == l
 ROOT    <- opt("--root", "docs")
 N_CORES <- as.integer(opt("--cores", parallel::detectCores()))
 ONLY    <- opt("--only", NULL)
-
-PLOT_WIDTH <- 20; GRID_HEIGHT <- 24; PLOT_DPI <- 150
 
 message(sprintf("=== render %s / %s -> %s ===", KIND, SRC, ROOT))
 war_data <- load_war_data(source = SRC)
@@ -67,10 +66,10 @@ message(sprintf("=== %d jobs | %d cores ===", length(jobs), N_CORES))
 cl <- parallel::makeCluster(N_CORES)
 on.exit(try(parallel::stopCluster(cl), silent = TRUE), add = TRUE)
 invisible(parallel::clusterEvalQ(cl, suppressPackageStartupMessages({
-  source("franchise_war_functions.R"); source("team_position_breakdown.R")
+  source("franchise_war_functions.R"); source("team_position_breakdown.R"); source("render_job.R")
 })))
 parallel::clusterExport(cl, c("WAR_bat", "WAR_pitch", "WAR_combined", "WAR_pitchers", "pos_year_stats", "award_data",
-                              "REF_TABLES", "WAR_SOURCE", "PLOT_WIDTH", "GRID_HEIGHT", "PLOT_DPI"))
+                              "REF_TABLES", "WAR_SOURCE"))
 worker_state <- parallel::clusterCall(cl, function() {
   list(src = WAR_SOURCE, ref_null = is.null(REF_TABLES),
        ref_max = vapply(REF_TABLES, function(t) max(t$yearID, na.rm = TRUE), numeric(1)),
@@ -89,37 +88,7 @@ message("workers verified: source=", SRC, ", reference tables through ",
 render_job <- function(job) {
   t0 <- Sys.time()
   out <- tryCatch({
-    if (job$kind == "grid" || job$kind == "grid_csv") {
-      war_src <- switch(job$sn, batting = WAR_bat, pitching = WAR_pitchers, combined = WAR_combined)
-      if (job$kind == "grid_csv") {
-        p <- generate_franchise_war_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf)
-        export_plot_data(p, job$fname)
-      } else {
-        # the site's charts get their labels moved off the award markers (a second pass:
-        # see label_repair.R); the landing-card PNG is drawn in one pass
-        grid_plot <- if (isTRUE(job$lm)) function(...) generate_franchise_war_plot_settled(..., width = PLOT_WIDTH, height = GRID_HEIGHT, last_resort = isTRUE(job$lr)) else generate_franchise_war_plot
-        p <- grid_plot(war_src, job$tl, start_year = job$era, position_filter = job$pf,
-          variable_width = job$vw, pos_year_stats = if (job$vw) pos_year_stats else NULL,
-          show_awards = job$sa, award_data = if (job$sa) award_data else NULL, show_postseason = job$sp,
-          layer_marks = isTRUE(job$lm))
-        save_plot(job$fname, p, PLOT_WIDTH, GRID_HEIGHT, PLOT_DPI)
-        # how the labels came out in the file itself: the award markers still under one
-        if (isTRUE(job$lm)) attr(p, "problems") <- count_chart_problems(job$fname, GRID_HEIGHT * 72)
-      }
-    } else {
-      # the site's charts get their labels and gap-year names settled against where the labels
-      # really land (a second pass: see settle_team_chart()); the landing-card PNG is drawn in one pass
-      team_plot <- if (isTRUE(job$lm)) function(...) generate_team_position_plot_settled(..., width = PLOT_WIDTH) else generate_team_position_plot
-      p <- team_plot(WAR_bat, WAR_pitch, team_code = job$tc, team_name = job$tn,
-        show_postseason = job$sp, log_scale = job$il,
-        variable_width = job$iz, pos_year_stats = if (job$iz) pos_year_stats else NULL,
-        show_awards = job$sa, award_data = if (job$sa) award_data else NULL,
-        layer_marks = isTRUE(job$lm))
-      save_plot(job$fname, p, PLOT_WIDTH, 3 * attr(p, "n_positions") + 2, PLOT_DPI)
-      # how the labels and gap-year names came out in the file itself: any marker under a
-      # label, any name with a label or a connector on it, any name cut off
-      if (isTRUE(job$lm)) attr(p, "problems") <- count_chart_problems(job$fname, (3 * attr(p, "n_positions") + 2) * 72)
-    }
+    p <- render_one_job(job)      # render_job.R: which function, which arguments, which size
     meta <- attr(p, "meta")
     list(id = job$id, file = job$fname, ok = TRUE, bytes = file.info(job$fname)$size,
          seconds = as.numeric(difftime(Sys.time(), t0, units = "secs")),

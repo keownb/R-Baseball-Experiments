@@ -210,6 +210,7 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 | `pipeline_jobs.R` | Definition of every output file (eras, positions, teams) and of the layers each chart carries |
 | `pipeline_checks.R` | Hard data checks before rendering and output checks after |
 | `render.R` | Parallel renderer with worker verification and a manifest |
+| `render_job.R` | How one job is drawn and saved (`render_one_job()`): the one place that knows which function, arguments and size; `render.R` and the QA's plain render both call it |
 | `franchise_war_functions.R` | Data loading, franchise mapping, per-club positions (shared by both pages), grid plot, z-score pools, awards, postseason |
 | `team_position_breakdown.R` | Single-team, per-position plot function, and the settling of its labels and gap-year names |
 | `label_repair.R` | Where the top players' labels go: reads a drawn chart, moves a label off an award marker, draws labels at given places |
