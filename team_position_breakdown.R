@@ -262,12 +262,15 @@ generate_team_position_plot <- function(
   
   # Postseason vertical lines
   if (show_postseason && !is.null(postseason_data) && nrow(postseason_data) > 0) {
+    # the title with an asterisk (franchise_war_functions.R): once on the page, in the top panel
+    title_asterisks <- asterisk_rows(postseason_data, team_code) %>%
+      mutate(position = factor(positions_with_data[1], levels = positions_with_data))
     p <- p + switchable("postseason", layer_marks, geom_vline(
       data = postseason_data,
       aes(xintercept = yearID, linetype = achievement),
       alpha = 0.35, linewidth = 0.4,
       key_glyph = "path"     # horizontal key: dashed, dotted and dot-dash can be told apart
-    )) +
+    ), if (nrow(title_asterisks) > 0) asterisk_layer(title_asterisks)) +
     postseason_linetype_scale()
   }
   
@@ -315,11 +318,11 @@ generate_team_position_plot <- function(
       aes(shape = award, size = award, fill = award),
       color = "black", stroke = 0.5
     )) +
-    scale_shape_manual(name = "Awards",
+    scale_shape_manual(name = "Awards", labels = AWARD_LABELS,
       values = c("MVP" = 23, "CYA" = 24, "AS" = 21)) +
-    scale_size_manual(name = "Awards",
+    scale_size_manual(name = "Awards", labels = AWARD_LABELS,
       values = c("MVP" = 4, "CYA" = 4, "AS" = 1.5)) +
-    scale_fill_manual(name = "Awards",
+    scale_fill_manual(name = "Awards", labels = AWARD_LABELS,
       values = c("MVP" = "gold", "CYA" = "gold", "AS" = "gray80"))
   }
   
@@ -500,14 +503,16 @@ generate_team_position_plot <- function(
     # of the z-score charts whenever both overlays were on (the +1σ to +4σ keys were cut
     # off), and every chart carries both overlays now. The award keys are points and
     # the width keys plain lines, so those two legends get narrower keys; the
-    # postseason keys keep their 1.6 cm.
+    # postseason keys keep their 1.6 cm. The width keys went from 1 cm to 0.7 cm when the
+    # award keys were spelled out ("Cy Young", "All Star": 37 pt more), which put the
+    # +4σ label 12 pt past the edge; at 0.7 cm the row ends 30 pt inside it.
     guides(
       color = guide_legend(order = 1),
       linetype = guide_legend(order = 2),
       shape = guide_legend(order = 3, theme = theme(legend.key.width = unit(0.6, "cm"))),
       size = guide_legend(order = 3, theme = theme(legend.key.width = unit(0.6, "cm"))),
       fill = guide_legend(order = 3, theme = theme(legend.key.width = unit(0.6, "cm"))),
-      linewidth = guide_legend(order = 4, theme = theme(legend.key.width = unit(1, "cm")))
+      linewidth = guide_legend(order = 4, theme = theme(legend.key.width = unit(0.7, "cm")))
     ) +
     labs(
       title = paste0(team_name, " — Cumulative WAR by Position"),

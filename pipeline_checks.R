@@ -475,8 +475,10 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       }
     }
     # what a layer's groups count (the number the manifest holds) and what they may contain at all
+    # (the postseason layer also holds the one title asterisk, asterisk_layer(): a text that is
+    # exactly "*"; it is not counted, the count is of the lines)
     layer_elements <- c(awards = "<circle |<polygon ", postseason = "<line ", names = "<text ", labels = "<text ")
-    layer_allowed  <- c(awards = "^<(circle|polygon) ", postseason = "^<line ", names = "^<(polygon|text) ", labels = "^<(line|polygon|text) ")
+    layer_allowed  <- c(awards = "^<(circle|polygon) ", postseason = "^<line |^<text [^>]*>\\*</text>$", names = "^<(polygon|text) ", labels = "^<(line|polygon|text) ")
     scan_one <- function(f) {
       svg <- readChar(f, file.info(f)$size, useBytes = TRUE)
       problems <- character(0)

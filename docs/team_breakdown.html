@@ -137,6 +137,15 @@
       position: relative;
     }
     .image-wrapper:active { cursor: grabbing; }
+    .legend-pin {                   /* the chart's legend row again, kept in sight: it sticks to the top of the window */
+      position: sticky;
+      top: 0;
+      z-index: 6;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-bottom: 0;
+    }
+    .legend-pin svg { width: 100%; height: auto; display: block; }
     .panzoom-container svg { width: 100%; height: auto; display: block; }
     .plot-message {
       color: var(--muted);
@@ -347,9 +356,10 @@
     <div class="plot-header">
       <div class="zoom-hint">Scroll to pan · ⌘/Ctrl+scroll to zoom · Drag to pan</div>
     </div>
+    <div class="legend-pin" id="legend-pin" hidden></div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612070018" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612071051" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
       </div>
     </div>
   </div>
@@ -405,15 +415,47 @@
     const panzoom = typeof Panzoom === 'function'
       ? Panzoom(panzoomContainer, { maxScale: 5, minScale: 0.5, contain: 'outside' })
       : { reset() {}, zoomWithWheel() {}, pan() {}, getPan() { return { x: 0, y: 0 }; }, getScale() { return 1; } };
+    // The wheel over the chart pans it (zooms it with Ctrl or Cmd). When a mostly vertical
+    // move cannot pan the chart any further that way (it is at its top or bottom edge), the
+    // move is left to the page, which scrolls: decided for each wheel event from the pan
+    // before and after it, so the hand-over has no threshold to get stuck at.
     imageWrapper.addEventListener('wheel', (e) => {
-      e.preventDefault();
       if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
         panzoom.zoomWithWheel(e);
-      } else {
-        const currentPan = panzoom.getPan();
-        panzoom.pan(currentPan.x - e.deltaX, currentPan.y - e.deltaY, { animate: false });
+        return;
       }
-    });
+      const before = panzoom.getPan();
+      panzoom.pan(before.x - e.deltaX, before.y - e.deltaY, { animate: false });
+      const after = panzoom.getPan();
+      const vertical = e.deltaY !== 0 && Math.abs(e.deltaY) >= Math.abs(e.deltaX);
+      if (vertical && Math.abs(after.y - before.y) < 0.01) return;      // the page takes it
+      e.preventDefault();
+    }, { passive: false });
+    // The mirror of that: the wheel over the page, outside the chart, scrolls the page; when
+    // the page cannot scroll any further that way (it is at its top or bottom, or does not
+    // scroll at all), the move pans the chart, if the chart can still pan that way. Never
+    // with Ctrl or Cmd, and never over something that scrolls by itself (a list, a menu).
+    function scrollsByItself(el) {
+      for (let n = el; n && n.nodeType === 1 && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+        if (n.tagName === 'SELECT' || n.tagName === 'TEXTAREA') return true;
+        const oy = getComputedStyle(n).overflowY;
+        if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 1) return true;
+      }
+      return false;
+    }
+    window.addEventListener('wheel', (e) => {
+      if (e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      if (!(e.target instanceof Element) || imageWrapper.contains(e.target)) return;
+      if (e.deltaY === 0 || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return;
+      if (scrollsByItself(e.target)) return;
+      const page = document.scrollingElement || document.documentElement;
+      const atTop = page.scrollTop <= 0;
+      const atBottom = page.scrollTop + page.clientHeight >= page.scrollHeight - 1;
+      if (e.deltaY < 0 ? !atTop : !atBottom) return;                    // the page still scrolls
+      const pan = panzoom.getPan();
+      panzoom.pan(pan.x, pan.y - e.deltaY, { animate: false });         // clamped at the chart's edge
+    }, { passive: true });
     resetBtn.addEventListener('click', resetZoom);
 
     // Dismiss the "drag to see more" indicator on first pan or zoom
@@ -538,6 +580,48 @@
         }
         if (dx) g.setAttribute('transform', `translate(${-dx},0)`); else g.removeAttribute('transform');
       }
+      renderLegendPin();
+    }
+
+    // The pinned legend: the chart's own legend row, copied out of the chart as it stands
+    // (so its wording and keys are the chart's), in a strip over the frame that neither pans
+    // nor zooms and stays at the top of the window when the page is scrolled. The chart
+    // keeps its row. Copied: the legend groups, with the places layoutLegends() gave them,
+    // and whatever else the chart draws in that row beside them (the team chart's line
+    // legends). A legend that is switched off is hidden in the strip by the same classes.
+    const legendPin = document.getElementById('legend-pin');
+    const PIN_ABOVE = 15, PIN_BELOW = 7;      // the row, in chart points above and below a legend title's baseline
+    function renderLegendPin() {
+      const chart = plotHolder.querySelector('svg');
+      const groups = chart ? [...chart.querySelectorAll('g.lgd')] : [];
+      const title = groups.length ? groups[0].querySelector('text') : null;
+      legendPin.replaceChildren();
+      if (!title || !chart.viewBox.baseVal.width) { legendPin.hidden = true; return; }
+      const base = parseFloat(title.getAttribute('y')), top = base - PIN_ABOVE, height = PIN_ABOVE + PIN_BELOW;
+      const strip = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      strip.setAttribute('viewBox', `${chart.viewBox.baseVal.x} ${top} ${chart.viewBox.baseVal.width} ${height}`);
+      strip.setAttribute('role', 'img');
+      strip.setAttribute('aria-label', 'Legend');
+      const inRow = el => {
+        if (typeof el.getBBox !== 'function') return false;
+        const b = el.getBBox();
+        return (b.width > 0 || b.height > 0) && b.y >= top - 0.5 && b.y + b.height <= top + height + 0.5;
+      };
+      // the chart's own style sheet goes along (its rules are written for .svglite): without
+      // it the keys would lose their outlines
+      const sheet = chart.querySelector('style');
+      if (sheet) strip.appendChild(sheet.cloneNode(true));
+      const row = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      row.setAttribute('class', 'svglite');
+      strip.appendChild(row);
+      for (const el of groups[0].parentNode.children) {
+        if (el.classList.contains('lgd')) row.appendChild(el.cloneNode(true));
+        else if (el.tagName !== 'g' && el.tagName !== 'defs' && inRow(el)) row.appendChild(el.cloneNode(true));
+      }
+      for (const el of strip.querySelectorAll('[data-e], [data-d]')) { el.removeAttribute('data-e'); el.removeAttribute('data-d'); }
+      legendPin.className = 'legend-pin ' + [...plotHolder.classList].filter(c => c.startsWith('hide-')).join(' ');
+      legendPin.appendChild(strip);
+      legendPin.hidden = false;
     }
 
     function updatePlot() {
@@ -551,7 +635,7 @@
 
       // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612070018`);
+      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612071051`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-names', !showNames);
@@ -677,7 +761,7 @@
       playerTip.style.display = 'none'; playerTip.replaceChildren();
       playerHover.svg = svg; playerHover.active = null; playerHover.overTip = false; playerHover.tipKey = null;
       PLAYERS = []; DUPS = [];
-      if (!svg) return;
+      if (!svg) { renderLegendPin(); return; }       // no chart in the page (or a picture of one): no pinned legend
       const ent = readEntities(svg);
       PLAYERS = ent.players; DUPS = ent.dups;
       PLAYER_SITE = ent.src === 'fg' ? 'FanGraphs' : 'Baseball-Reference';
@@ -768,7 +852,8 @@
     }
     function showTip(sel, cx, cy) {
       // the content is rebuilt only when the player (or players) under the pointer change
-      if (playerHover.tipKey !== sel.key) {
+      const tipKey = sel.key + (sel.link ? ':name' : ':line');
+      if (playerHover.tipKey !== tipKey) {
         playerTip.replaceChildren();
         if (sel.es.length > 1) {
           const h = document.createElement('div'); h.className = 'tip-dup';
@@ -778,10 +863,13 @@
         for (const e of sel.es) playerTip.append(...tipEntry(PLAYERS[e]));
         const s = document.createElement('div'); s.className = 'tip-site';
         const p = PLAYERS[sel.es[0]];
-        s.textContent = sel.es.length > 1 ? `Click a name for its ${PLAYER_SITE} page ↗` :
-          p.url ? `Click for ${PLAYER_SITE} page ↗` : `No ${PLAYER_SITE} page known`;
+        // the line says what to click: the line pointed at, or the name pointed at (a name in
+        // the chart is itself a link); several players on one line: their names, listed above
+        s.textContent = sel.es.length > 1 ? `Click a name above to open its ${PLAYER_SITE} page ↗` :
+          !p.url ? `No ${PLAYER_SITE} page known` :
+          sel.link ? `Click name to open ${PLAYER_SITE} page ↗` : `Click line to open ${PLAYER_SITE} page ↗`;
         playerTip.append(s);
-        playerHover.tipKey = sel.key;
+        playerHover.tipKey = tipKey;
       }
       playerTip.style.display = 'block';
       const wr = imageWrapper.getBoundingClientRect();

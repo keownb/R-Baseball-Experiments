@@ -419,6 +419,31 @@ season_mid_y <- function(y0, y1, log_scale = FALSE) {
 # byte for byte what ggplot writes without them. wrap_svg_layers() checks what it
 # can see of that (pairs match, nothing is left over) and stops otherwise.
 #
+# What the Awards legend calls its keys. The codes (MVP, CYA, AS) stay the data's and the
+# scales' own; a reader sees the words. The three scales of the legend (shape, size, fill)
+# must carry the same labels, or ggplot draws three legends instead of one.
+# MVP stays MVP: spelled out ("Most Valuable Player", 63 pt longer) the legend row of the
+# z-score team charts, 1,440 pt wide, runs off the right edge (the +2σ to +4σ keys), and the
+# grid charts say what the team charts say.
+AWARD_LABELS <- c("MVP" = "MVP", "CYA" = "Cy Young", "AS" = "All Star")
+
+# One title carries an asterisk: Houston's 2017 World Series. It is drawn in the postseason
+# layer, beside the top of that season's line, so it comes and goes with the lines. It has
+# no legend key. asterisk_rows(): the rows of a postseason table that get one (yearID,
+# achievement; `club` is the franchise the table is of).
+TITLE_ASTERISK <- list(franchise = "HOU", year = 2017, achievement = "World Series")
+asterisk_rows <- function(postseason, club) {
+  if (is.null(postseason) || nrow(postseason) == 0) return(postseason)
+  postseason[club == TITLE_ASTERISK$franchise & postseason$yearID == TITLE_ASTERISK$year &
+               as.character(postseason$achievement) == TITLE_ASTERISK$achievement, , drop = FALSE]
+}
+# The asterisk as a layer: at the panel's top, just right of the line. 9 pt, the lines' black,
+# darker than the lines (0.3) so that a single character can be read.
+asterisk_layer <- function(rows) {
+  geom_text(data = rows, aes(x = yearID, y = Inf), label = "*", inherit.aes = FALSE,
+            hjust = -0.25, vjust = 1.45, size = 9 / .pt, color = "black", alpha = 0.6)
+}
+
 # The legends follow their layers. Each legend in the row above the panels (Awards,
 # Postseason, the line-width legend) becomes a group too: <g class='lgd lgd-awards'
 # data-x=... data-w=...>, where data-x is the legend's left edge and data-w the
@@ -732,11 +757,11 @@ generate_franchise_war_plot <- function(
         aes(shape = award, size = award, fill = award),
         color = "black", stroke = 0.5
       )) +
-      scale_shape_manual(name = "Awards",
+      scale_shape_manual(name = "Awards", labels = AWARD_LABELS,
         values = c("MVP" = 23, "CYA" = 24, "AS" = 21)) +
-      scale_size_manual(name = "Awards",
+      scale_size_manual(name = "Awards", labels = AWARD_LABELS,
         values = c("MVP" = 3, "CYA" = 3, "AS" = 1.2)) +
-      scale_fill_manual(name = "Awards",
+      scale_fill_manual(name = "Awards", labels = AWARD_LABELS,
         values = c("MVP" = "gold", "CYA" = "gold", "AS" = "gray80"))
     }
   }
@@ -756,12 +781,13 @@ generate_franchise_war_plot <- function(
     )
     
     if (nrow(all_postseason) > 0) {
+      title_asterisks <- asterisk_rows(all_postseason, all_postseason$franchise)
       p <- p + switchable("postseason", layer_marks, geom_vline(
         data = all_postseason,
         aes(xintercept = yearID, linetype = achievement),
         alpha = 0.3, linewidth = 0.3,
         key_glyph = "path"     # horizontal key: dashed, dotted and dot-dash can be told apart
-      )) +
+      ), if (nrow(title_asterisks) > 0) asterisk_layer(title_asterisks)) +
       postseason_linetype_scale()
     }
   }
