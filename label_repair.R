@@ -13,8 +13,8 @@
 # line, is then moved to the nearest clean place, if it has one: a place where it
 # hides no marker, label, name or line and where nobody could doubt whose label it is
 # (find_label_spot() has the rules, which are stricter the further the label goes). A
-# label with no such place stays where it is. (One exception, on the grid's pitchers
-# view: where it hides part of another label's name, one of the two moves all the
+# label with no such place stays where it is. (One exception, on the 30-team grid:
+# where it hides part of another label's name, one of the two moves all the
 # same, to the place by the end of its own line where it newly covers least, though
 # it lie on a line or an All-Star dot there: "as a last resort" in find_label_spot().)
 # Every other label stays exactly where ggrepel put it. The chart is then built again

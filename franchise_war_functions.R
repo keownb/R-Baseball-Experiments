@@ -401,10 +401,11 @@ season_mid_y <- function(y0, y1, log_scale = FALSE) {
 # SWITCHABLE LAYERS (shared by both chart families)
 # =============================================================================
 # The site serves one SVG per chart with every overlay drawn in it, and the pages
-# switch the award markers, the postseason lines and (team breakdowns) the
-# gap-year names on and off with CSS, without loading another file. For that,
-# each of those layers has to be a group of its own in the file:
-# <g class='lyr-awards'>, <g class='lyr-postseason'>, <g class='lyr-names'>.
+# switch the award markers, the postseason lines, the top players' labels (with
+# their connectors) and (team breakdowns) the gap-year names on and off with CSS,
+# without loading another file. For that, each of those layers has to be a group
+# of its own in the file: <g class='lyr-awards'>, <g class='lyr-postseason'>,
+# <g class='lyr-labels'>, <g class='lyr-names'>.
 #
 # ggplot cannot name what svglite writes. So a chart built with layer_marks = TRUE
 # brackets each switchable layer with two marks: a pin-prick point in a reserved
@@ -425,7 +426,7 @@ season_mid_y <- function(y0, y1, log_scale = FALSE) {
 # ggplot puts them when that legend is not drawn (the row is laid out from the left).
 # Until this was added the legend listed Awards and Postseason whether or not they
 # were switched on.
-SWITCHABLE_LAYERS <- c(awards = "#FE01A", postseason = "#FE01B", names = "#FE01C")
+SWITCHABLE_LAYERS <- c(awards = "#FE01A", postseason = "#FE01B", names = "#FE01C", labels = "#FE01D")
 LEGEND_GROUPS <- c(awards = "^Awards$", postseason = "^Postseason$", width = "^Positional Dominance")
 
 # The legends of a drawn chart as groups. x: the lines of the file. svglite writes a
@@ -474,10 +475,10 @@ switchable <- function(name, layer_marks, ...) {
 wrap_svg_layers <- function(file) {
   svg <- readChar(file, file.info(file)$size, useBytes = TRUE)
   x <- strsplit(svg, "\n", fixed = TRUE, useBytes = TRUE)[[1]]
-  mark_re <- "^<circle [^>]*stroke: (#FE01[A-C])([01]); fill: #FE01[A-C][01];' />$"
+  mark_re <- "^<circle [^>]*stroke: (#FE01[A-D])([01]); fill: #FE01[A-D][01];' />$"
   at <- grep(mark_re, x, useBytes = TRUE)
   if (length(at) == 0) {
-    if (grepl("#FE01[A-C][01]", svg, useBytes = TRUE)) stop("layer marks in an unexpected form in ", file)
+    if (grepl("#FE01[A-D][01]", svg, useBytes = TRUE)) stop("layer marks in an unexpected form in ", file)
     return(invisible(integer(0)))
   }
   name <- names(SWITCHABLE_LAYERS)[match(sub(mark_re, "\\1", x[at], useBytes = TRUE), SWITCHABLE_LAYERS)]
@@ -498,7 +499,7 @@ wrap_svg_layers <- function(file) {
   x <- wrap_svg_legends(x, file)
   out <- paste(x, collapse = "\n")
   if (endsWith(svg, "\n")) out <- paste0(out, "\n")
-  if (grepl("#FE01[A-C][01]", out, useBytes = TRUE)) stop("layer marks left in ", file)
+  if (grepl("#FE01[A-D][01]", out, useBytes = TRUE)) stop("layer marks left in ", file)
   writeBin(charToRaw(out), file)
   invisible(table(name[seq(1, n, 2)]))
 }
@@ -781,14 +782,14 @@ generate_franchise_war_plot <- function(
     if (anyNA(label_rows$fx)) stop("label_spots has no place for ", sum(is.na(label_rows$fx)), " label(s)")
     label_aes <- aes(x = year_ID + SEASON_HALF, label = name_label, color = franchise, fx = fx, fy = fy)
   }
-  p <- p + geom_label_placed(
+  p <- p + switchable("labels", layer_marks, geom_label_placed(
     data = label_rows, mapping = label_aes,
     size = 2.2, fill = alpha("white", 0.85), label.size = 0,
     segment.size = 0.3, segment.alpha = 0.5,
     max.overlaps = Inf, max.time = 5, nudge_y = 3,
     box.padding = 0.15, point.padding = 0.1,
     min.segment.length = 0.2, seed = LABEL_SEED, record = label_record
-  )
+  ))
   
   # Scales, facets, theme
   subtitle_parts <- paste0("Top ", top_n, " per franchise")
@@ -854,7 +855,8 @@ generate_franchise_war_plot <- function(
     # how many elements each switchable layer draws (the validator counts them in the file)
     layers = list(
       awards = if (show_awards && exists("award_markers", inherits = FALSE)) nrow(award_markers) else 0L,
-      postseason = if (show_postseason && exists("all_postseason", inherits = FALSE) && !is.null(all_postseason)) nrow(all_postseason) else 0L))
+      postseason = if (show_postseason && exists("all_postseason", inherits = FALSE) && !is.null(all_postseason)) nrow(all_postseason) else 0L,
+      labels = nrow(label_rows)))
   
   return(p)
 }

@@ -39,16 +39,16 @@ GRID_ZSCORE <- FALSE
 
 # The grid views on which a label that clips another label's name and has no clean place
 # to go may, as a last resort, move onto a player line or an All-Star dot by the end of
-# its own line (find_label_spot() in label_repair.R). The pitchers view only: when its
-# labels lost their " (P)" in December 2026, the shorter labels left three names clipped
-# that had been whole, and this frees them. Whether the other views get the rule is for
-# the site's owner to say (measured then on their 120 charts: it would free 69 of the 86
-# names that another label half hides, by moving 81 labels on 57 charts).
-LAST_RESORT_VIEWS <- c("pitchers")
+# its own line (find_label_spot() in label_repair.R). Every view, since December 2026:
+# the rule was made for the pitchers view, whose labels had lost their " (P)" and left
+# three names clipped that had been whole, and the site's owner then chose it for the
+# other views too. The team breakdowns do not have it (no label hides another's name
+# there).
+LAST_RESORT_VIEWS <- names(GRID_POSITIONS)
 
 # The layers a page can switch in a chart of each kind (see SWITCHABLE LAYERS in
 # franchise_war_functions.R); the validator checks every SVG has them.
-CHART_LAYERS <- list(grid = c("awards", "postseason"), breakdown = c("awards", "postseason", "names"))
+CHART_LAYERS <- list(grid = c("awards", "postseason", "labels"), breakdown = c("awards", "postseason", "names", "labels"))
 
 TEAMS <- c(
   BAL = "Baltimore Orioles", BOS = "Boston Red Sox", NYY = "New York Yankees",

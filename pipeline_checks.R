@@ -385,8 +385,8 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       }
     }
     # what a layer's groups count (the number the manifest holds) and what they may contain at all
-    layer_elements <- c(awards = "<circle |<polygon ", postseason = "<line ", names = "<text ")
-    layer_allowed  <- c(awards = "^<(circle|polygon) ", postseason = "^<line ", names = "^<(polygon|text) ")
+    layer_elements <- c(awards = "<circle |<polygon ", postseason = "<line ", names = "<text ", labels = "<text ")
+    layer_allowed  <- c(awards = "^<(circle|polygon) ", postseason = "^<line ", names = "^<(polygon|text) ", labels = "^<(line|polygon|text) ")
     scan_one <- function(f) {
       svg <- readChar(f, file.info(f)$size, useBytes = TRUE)
       problems <- character(0)
@@ -414,7 +414,7 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
         o <- order(lg_x); gaps <- diff(lg_x[o])
         if (any(abs(lg_w[o][-length(o)] - gaps) > 0.011) || lg_w[o][length(o)] != 0) problems <- c(problems, "legend groups do not carry the distance to the next legend")
       }
-      if (grepl("#FE01[A-C][01]", svg)) problems <- c(problems, "layer marks left in the file")
+      if (grepl("#FE01[A-D][01]", svg)) problems <- c(problems, "layer marks left in the file")
       drew <- layers_of[[in_root(f)]]
       for (ly in CHART_LAYERS[[if (grepl("^plots", basename(dirname(f)))) "grid" else "breakdown"]]) {
         blocks <- regmatches(svg, gregexpr(sprintf("(?s)<g class='lyr-%s'>.*?</g>", ly), svg, perl = TRUE))[[1]]

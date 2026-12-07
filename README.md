@@ -23,10 +23,11 @@ regeneration); they are rebuilt locally and deployed.
 
 ### Switchable layers
 
-Each SVG holds every overlay. The award markers, the postseason lines and, on
-the team breakdowns, the names of the gap-year lines are each drawn inside a
-group of their own, one per panel: `<g class='lyr-awards'>`,
-`<g class='lyr-postseason'>`, `<g class='lyr-names'>`. The pages fetch the SVG,
+Each SVG holds every overlay. The award markers, the postseason lines, the top
+players' labels with their connectors and, on the team breakdowns, the names of
+the gap-year lines are each drawn inside a group of their own, one per panel:
+`<g class='lyr-awards'>`, `<g class='lyr-postseason'>`, `<g class='lyr-labels'>`,
+`<g class='lyr-names'>`. The pages fetch the SVG,
 place it in the page itself (not in an `<img>`) and show or hide those groups
 with CSS when a checkbox changes, so switching an overlay loads nothing and
 keeps the zoom. Until December 2026 every overlay combination was a file of its
@@ -85,14 +86,15 @@ cover an All-Star dot.
   there on a long connector is harder to read than a covered marker. The
   build reports how many markers are still under a label
   (`pipeline_checks.R`).
-- One exception, on the grid's pitchers view only (`LAST_RESORT_VIEWS` in
-  `pipeline_jobs.R`): where a label covers part of another label's name and
-  neither has a clean place, one of the two moves all the same, to the place
-  by the end of its own line (within 6 points of it) where it newly covers
-  least. It may then lie on a player line or an All-Star dot, as about one
-  in four of ggrepel's own labels does; it still keeps clear of every other
-  label, every MVP and Cy Young marker and the end of every other player's
-  line. A name that cannot be read is worse than a label on a line.
+- One exception, on the grid (`LAST_RESORT_VIEWS` in `pipeline_jobs.R`;
+  the team breakdowns do not have it): where a label covers part of another
+  label's name and neither has a clean place, one of the two moves all the
+  same, to the place by the end of its own line (within 6 points of it)
+  where it newly covers least. It may then lie on a player line or an
+  All-Star dot, as about one in four of ggrepel's own labels does; it still
+  keeps clear of every other label, every MVP and Cy Young marker and the
+  end of every other player's line. A name that cannot be read is worse
+  than a label on a line.
 - On the team breakdowns, a label that leaves a gap-year name no room beside
   its own line is moved by the same rule (a label has a connector to show
   whose it is, a name has only its place), and a name is moved off a label's

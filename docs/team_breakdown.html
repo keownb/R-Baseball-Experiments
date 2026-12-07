@@ -206,6 +206,7 @@
     .hide-awards .lyr-awards,
     .hide-postseason .lyr-postseason,
     .hide-names .lyr-names,
+    .hide-labels .lyr-labels,
     .hide-awards .lgd-awards,
     .hide-postseason .lgd-postseason { display: none; }
     footer {
@@ -249,7 +250,8 @@
       (C, 1B, 2B, SS, 3B, OF, SP, RP, DH). See how a single franchise has built value at each
       position across its history. Toggle between linear and log scales, z-score line widths, and
       overlay award markers or postseason indicators. The names over the thinner lines (the best
-      player of a stretch when none of the top five was playing) can be switched off.
+      player of a stretch when none of the top five was playing) can be switched off, and so can
+      the top players' name labels, to see the lines and markers with nothing over them.
     </p>
   </div>
 
@@ -350,6 +352,14 @@
       </div>
     </div>
 
+    <div class="control-group">
+      <label>&nbsp;</label>
+      <div class="checkbox-group">
+        <input type="checkbox" id="labels" checked>
+        <label for="labels" title="The top players' name labels. Switch them off to see every line and marker with nothing over it.">Top-Player Names</label>
+      </div>
+    </div>
+
     <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
     <button class="reset-btn" id="share-link" title="Copy shareable link">📋 Copy Link</button>
   </div>
@@ -361,7 +371,7 @@
     </div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612061304" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612061528" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
       </div>
       <div class="pan-indicator" id="pan-indicator"><span>↓ Drag to see more positions ↓</span></div>
     </div>
@@ -395,6 +405,7 @@
     const awardsCheck = document.getElementById('awards');
     const postseasonCheck = document.getElementById('postseason');
     const namesCheck = document.getElementById('names');
+    const labelsCheck = document.getElementById('labels');
     const plotHolder = document.getElementById('plot-holder');
     const plotTitle = document.getElementById('plot-title');
     const resetBtn = document.getElementById('reset-zoom');
@@ -452,6 +463,7 @@
     if (urlParams.has('awards')) awardsCheck.checked = urlParams.get('awards') === '1';
     if (urlParams.has('postseason')) postseasonCheck.checked = urlParams.get('postseason') === '1';
     if (urlParams.has('names')) namesCheck.checked = urlParams.get('names') !== '0';
+    if (urlParams.has('labels')) labelsCheck.checked = urlParams.get('labels') !== '0';
 
     // The chart is one SVG with every overlay drawn in it as a group of its own
     // (award markers, postseason lines, the gap-year names). It is fetched and placed in the page
@@ -513,7 +525,7 @@
 
     // The overlay checkboxes work on a chart placed in the page, not on a picture of one
     function setSwitchable(on) {
-      for (const box of [awardsCheck, postseasonCheck, namesCheck]) {
+      for (const box of [awardsCheck, postseasonCheck, namesCheck, labelsCheck]) {
         box.disabled = !on;
         box.title = on ? '' : 'The chart is shown as a picture, with every overlay on: it could not be read into the page (as happens when the page is opened from a file).';
       }
@@ -548,10 +560,11 @@
 
       // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612061304`);
+      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612061528`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-names', !showNames);
+      plotHolder.classList.toggle('hide-labels', !labelsCheck.checked);
       layoutLegends();
 
       // Title
@@ -569,6 +582,7 @@
       if (showAwards) params.set('awards', '1');
       if (showPostseason) params.set('postseason', '1');
       if (!showNames) params.set('names', '0');
+      if (!labelsCheck.checked) params.set('labels', '0');
       const qs = params.toString();
       history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
 
@@ -583,6 +597,7 @@
     awardsCheck.addEventListener('change', updatePlot);
     postseasonCheck.addEventListener('change', updatePlot);
     namesCheck.addEventListener('change', updatePlot);
+    labelsCheck.addEventListener('change', updatePlot);
 
     document.getElementById('share-link').addEventListener('click', () => {
       const btn = document.getElementById('share-link');

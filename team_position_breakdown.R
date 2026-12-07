@@ -446,7 +446,7 @@ generate_team_position_plot <- function(
       colour = ghost_highlight_color, size = 2, fill = alpha("white", 0.8),
       linewidth = 0, label.padding = unit(0.06, "lines")
     )) +
-    geom_label_placed(
+    switchable("labels", layer_marks, geom_label_placed(
       data = top_labels,
       mapping = if (is.null(label_spots)) aes(x = lx, y = ly, label = name_common) else
         aes(x = lx, y = ly, label = name_common, fx = fx, fy = fy),
@@ -455,7 +455,7 @@ generate_team_position_plot <- function(
       segment.size = 0.3, segment.alpha = 0.5,
       # (max.overlaps and max.time: see the grid's label layer in franchise_war_functions.R)
       max.overlaps = Inf, max.time = 5, nudge_y = TOP_NUDGE, box.padding = 0.2, seed = LABEL_SEED, record = label_record
-    ) +
+    )) +
     ggh4x::facet_wrap2(~ position, ncol = 1, axes = "x") +
     # from the start of the first season to a year past the end of the latest one
     coord_cartesian(xlim = c(start_year - SEASON_HALF, end_year + SEASON_HALF + 1)) +
@@ -528,7 +528,7 @@ generate_team_position_plot <- function(
     layers = list(
       awards = if (!is.null(award_markers)) nrow(award_markers) else 0L,
       postseason = (if (!is.null(postseason_data)) nrow(postseason_data) else 0L) * length(positions_with_data),
-      names = nrow(gap_names)))
+      names = nrow(gap_names), labels = nrow(top_labels)))
   attr(p, "gap_names") <- gap_names %>% mutate(position = as.character(position))
   attr(p, "label_rows") <- top_labels %>% transmute(stint_id, position = as.character(position), label = name_common)
   attr(p, "name_geometry") <- list(gap_pt = NAME_GAP_PT, postseason_years = postseason_years)
