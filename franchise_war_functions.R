@@ -17,6 +17,7 @@ library(Lahman)
 source("supplemental_data.R")
 source("fangraphs_data.R")
 source("label_repair.R")     # where the top players' labels go (needs ggrepel)
+source("tag_svg.R")          # player tags for the pages' hover names and links
 
 # =============================================================================
 # FRANCHISE MAPPING - every team code and season to one of the current 30
@@ -847,6 +848,14 @@ generate_franchise_war_plot <- function(
   attr(p, "top_players") <- top_summary
   attr(p, "start_year") <- start_year
   attr(p, "label_rows") <- label_rows %>% transmute(franchise, player_ID, label = name_label)
+  # every season of each top player with each club he is drawn for, over his whole time
+  # there (as his line's total is): the years and WAR the page's tooltip gives for him
+  # (tag_svg.R). From the rows and the position filter the chart itself was drawn from.
+  attr(p, "hover_seasons") <- war_data %>%
+    filter(!is.na(franchise), !is.na(WAR)) %>%
+    semi_join(top_players, by = c("player_ID", "franchise")) %>%
+    group_by(player_ID, panel = franchise, year_ID) %>%
+    summarise(WAR = sum(WAR, na.rm = TRUE), name = first(name_common), .groups = "drop")
   attr(p, "meta") <- list(
     max_year = end_year, caption = paste0("Source: ", war_source_label(), " WAR + Lahman"),
     n_top = nrow(top_summary),
@@ -894,15 +903,25 @@ generate_franchise_war_plot_settled <- function(..., width = 20, height = 24, la
 PLOT_EXT <- "svg"
 HAVE_PNGQUANT <- nzchar(Sys.which("pngquant"))
 
-save_plot <- function(filename, plot, width, height, dpi = 150) {
+# player_tags: NULL, or what tag_player_lines() (tag_svg.R) needs to tag the chart's player
+#   lines, labels and names for the pages' hover names and links: only for a chart of the
+#   site (built with layer_marks = TRUE), and only as SVG. The chart is then drawn with its
+#   player-line layers between their own marks (#FE02k0/1), its switchable layers wrapped,
+#   and then tagged, the marks taken out. Returns (invisibly) the file name, with the facts
+#   of the tagging as its attribute "player_tags".
+save_plot <- function(filename, plot, width, height, dpi = 150, player_tags = NULL) {
   ext <- tolower(tools::file_ext(filename))
   marked <- any(vapply(plot$layers, function(l) isTRUE(startsWith(as.character(l$aes_params$colour %||% ""), "#FE01")), logical(1)))
   if (marked && ext != "svg") stop("a chart built with layer_marks = TRUE can only be saved as SVG: ", filename)
+  if (!is.null(player_tags) && !(marked && ext == "svg")) stop("player tags are written only into a chart of the site (an SVG built with layer_marks = TRUE): ", filename)
   tmp <- file.path(dirname(filename), paste0(".", basename(filename), ".", Sys.getpid(), ".tmp.", ext))
   on.exit(if (file.exists(tmp)) unlink(tmp), add = TRUE)
+  tagged <- NULL
   if (ext == "svg") {
-    ggsave(tmp, plot = plot, width = width, height = height, device = svglite::svglite)
+    drawn <- if (is.null(player_tags)) plot else with_player_line_marks(plot)
+    ggsave(tmp, plot = drawn, width = width, height = height, device = svglite::svglite)
     wrap_svg_layers(tmp)   # a chart built with layer_marks = TRUE: marks -> <g class='lyr-...'> groups
+    if (!is.null(player_tags)) tagged <- tag_player_lines(tmp, plot, player_tags)
   } else if (ext == "pdf") {
     ggsave(tmp, plot = plot, width = width, height = height, device = grDevices::cairo_pdf)
   } else {
@@ -913,7 +932,7 @@ save_plot <- function(filename, plot, width, height, dpi = 150) {
     }
   }
   if (!file.rename(tmp, filename)) stop("could not move ", tmp, " to ", filename)
-  invisible(filename)
+  invisible(structure(filename, player_tags = tagged))
 }
 save_plot_png <- save_plot   # backwards-compatible name
 

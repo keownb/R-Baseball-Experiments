@@ -860,7 +860,8 @@ settle_labels <- function(p, key, width, height, id_cols, seg, last_resort = FAL
 # connector on them, and the names cut by the edge of their panel. render.R records these in the
 # manifest; the output check reports them and refuses a build with a name cut off.
 count_chart_problems <- function(svg_file, height_pt) {
-  svg <- readLines(svg_file, warn = FALSE, encoding = "UTF-8")
+  # (read as the chart is without the hover names' player tags: tag_svg.R)
+  svg <- svg_without_player_tags(readLines(svg_file, warn = FALSE, encoding = "UTF-8"))
   clip <- .svg_panels(svg, height_pt)
   out <- c(markers = 0L, gold_under_labels = 0L, dots_under_labels = 0L, labels_on_labels = 0L, labels_hidden = 0L, labels_on_gap_lines = 0L,
            names_on_labels = 0L, names_on_connectors = 0L, names_cut = 0L)

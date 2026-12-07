@@ -8,7 +8,8 @@
 # Source it after franchise_war_functions.R and team_position_breakdown.R. The function
 # reads the data of the WAR source at hand from the global environment, under the names
 # the plotting functions use: WAR_bat, WAR_pitch, WAR_combined, WAR_pitchers,
-# pos_year_stats, award_data (render.R loads them and gives them to its workers).
+# pos_year_stats, award_data (render.R loads them and gives them to its workers), and on
+# FanGraphs, FG_IDS (player_fg_ids() in tag_svg.R; worked out here if it is not there).
 
 PLOT_WIDTH <- 20; GRID_HEIGHT <- 24; PLOT_DPI <- 150
 
@@ -21,11 +22,20 @@ PLOT_WIDTH <- 20; GRID_HEIGHT <- 24; PLOT_DPI <- 150
 #   the same job: the same function, arguments and size, no marks, written straight
 #   through ggsave, so the file is what ggplot draws and nothing has rewritten it. A job
 #   of the site (job$lm) is drawn in two passes either way, its labels settled.
-render_one_job <- function(job, layer_marks = isTRUE(job$lm)) {
+# player_tags: TRUE (with layer marks, the default) tags the file's player lines, labels and
+#   names and writes the chart's table of players into it, for the pages' hover names and
+#   links (tag_svg.R). FALSE draws the site's chart without them: with the tags and the
+#   table taken out, a tagged file is byte for byte that untagged one (the tagger checks
+#   it). The plain picture (layer_marks = FALSE) is never tagged.
+render_one_job <- function(job, layer_marks = isTRUE(job$lm), player_tags = layer_marks) {
   if (layer_marks && !isTRUE(job$lm)) stop("render_one_job: layer marks asked for a job that is not a chart of the site: ", job$id)
+  if (player_tags && !layer_marks) stop("render_one_job: player tags are written only into a chart drawn with layer marks: ", job$id)
+  tagged <- NULL
   save_it <- function(p, height) {
-    if (layer_marks || tolower(tools::file_ext(job$fname)) != "svg") save_plot(job$fname, p, PLOT_WIDTH, height, PLOT_DPI)
-    else ggsave(job$fname, plot = p, width = PLOT_WIDTH, height = height, device = svglite::svglite)
+    if (layer_marks || tolower(tools::file_ext(job$fname)) != "svg") {
+      tagged <<- attr(save_plot(job$fname, p, PLOT_WIDTH, height, PLOT_DPI,
+                                player_tags = if (player_tags) player_tags_of(job, p) else NULL), "player_tags")
+    } else ggsave(job$fname, plot = p, width = PLOT_WIDTH, height = height, device = svglite::svglite)
   }
   if (job$kind == "grid" || job$kind == "grid_csv") {
     war_src <- switch(job$sn, batting = WAR_bat, pitching = WAR_pitchers, combined = WAR_combined)
@@ -58,5 +68,20 @@ render_one_job <- function(job, layer_marks = isTRUE(job$lm)) {
     # label, any name with a label or a connector on it, any name cut off
     if (layer_marks) attr(p, "problems") <- count_chart_problems(job$fname, (3 * attr(p, "n_positions") + 2) * 72)
   }
+  attr(p, "player_tags") <- tagged
   p
+}
+
+# What the tagger needs for one chart of the site: its WAR source, its name as the pages
+# ask for it (folder/name), the column its panels are drawn by, the chart's own seasons
+# per player and panel (attr "hover_seasons" of the plotting functions) and, on FanGraphs,
+# every player's FanGraphs id.
+player_tags_of <- function(job, p) {
+  src <- if (identical(WAR_SOURCE, "fg")) "fg" else "br"
+  if (src == "fg" && is.null(get0("FG_IDS", envir = globalenv()))) assign("FG_IDS", player_fg_ids(WAR_bat, WAR_pitch), envir = globalenv())
+  seasons <- attr(p, "hover_seasons")
+  if (is.null(seasons)) stop("render_one_job: the plot of ", job$id, " carries no seasons for the hover names")
+  list(src = src, chart = paste0(basename(dirname(job$fname)), "/", job$id),
+       panel_col = if (job$kind == "grid") "franchise" else "position",
+       seasons = seasons, fg_ids = if (src == "fg") get("FG_IDS", envir = globalenv()) else NULL)
 }

@@ -304,6 +304,83 @@ svg_vlines_at_year <- function(svg, year, strip = NULL, tol_px = 1.5) {
 }
 svg_caption <- function(svg) { t <- svg_text_nodes(svg); t$text[grepl("^Source: ", t$text)] }
 
+# The hover names' player tags of one chart file (format v1: tag_svg.R), checked from the file
+# alone. Returns the problems found (none: character(0)).
+#   - the players' table: exactly one, on the line before the closing </svg>, valid JSON, v 1,
+#     the chart's own WAR source and name, the five fields, every row with a name, a panel
+#     of the table and an id of the form its address needs (PLAYER_ID_RE);
+#   - every line element drawn in a panel outside the switchable layers (the player lines:
+#     everything there but the panel's grid lines) carries a tag, and so does every text of
+#     the labels and names layers; nothing else does (a marker, a connector, a legend key);
+#   - every tag is a row of the table, every data-d a row of its `dups`, in the format's form.
+# chart: "<folder>/<name>" (the name without .svg), as the page asks for it.
+check_player_tags <- function(svg, chart) {
+  x <- strsplit(svg, "\n", fixed = TRUE)[[1]]
+  problems <- character(0)
+  src <- if (grepl("_fg/", chart, fixed = TRUE)) "fg" else "br"
+  at <- which(startsWith(x, ENTITY_TABLE_START))
+  last <- max(which(x == "</svg>"))
+  if (length(at) != 1 || at != last - 1) return(sprintf("%d players' tables, not one just before </svg>", length(at)))
+  json <- sub("\\]\\]></script>$", "", substring(x[at], nchar(ENTITY_TABLE_START) + 1))
+  J <- tryCatch(jsonlite::fromJSON(json, simplifyVector = FALSE), error = function(e) NULL)
+  if (is.null(J)) return("the players' table is not valid JSON")
+  if (!identical(J$v, 1L)) problems <- c(problems, "table version is not 1")
+  if (!identical(J$src, src)) problems <- c(problems, sprintf("table source %s on a %s chart", J$src %||% "none", src))
+  if (!identical(J$chart, chart)) problems <- c(problems, sprintf("table names chart %s", J$chart %||% "none"))
+  if (!identical(unlist(J$fields), c("id", "name", "panel", "years", "war"))) problems <- c(problems, "table fields")
+  rows <- J$e; n_e <- length(rows); n_d <- length(J$dups)
+  ids <- vapply(rows, function(r) if (is.null(r[[1]])) NA_character_ else as.character(r[[1]]), "")
+  bad_id <- sum(is.na(ids) | !grepl(PLAYER_ID_RE[[src]], ids))
+  if (bad_id) problems <- c(problems, sprintf("%d ids not of the %s form (e.g. %s)", bad_id, src, ids[is.na(ids) | !grepl(PLAYER_ID_RE[[src]], ids)][1]))
+  bad_row <- sum(vapply(rows, function(r) length(r) != 5 || !nzchar(r[[2]] %||% "") || !is.numeric(r[[3]]) || r[[3]] < 0 ||
+                          r[[3]] >= length(J$panels) || !nzchar(r[[4]] %||% "") || !is.numeric(r[[5]]), logical(1)))
+  if (bad_row) problems <- c(problems, sprintf("%d table rows malformed", bad_row))
+  bad_dup <- sum(vapply(J$dups, function(d) length(d) < 2 || any(unlist(d) < 0 | unlist(d) >= n_e), logical(1)))
+  if (bad_dup) problems <- c(problems, sprintf("%d dups rows malformed", bad_dup))
+  # which clip groups are panels: the panel-sized clip rectangles (as for n_panels above)
+  cm <- regmatches(svg, gregexpr("<clipPath id='[^']+'>\\s*<rect x='[-0-9.]+' y='[-0-9.]+' width='[0-9.]+' height='[0-9.]+' />", svg))[[1]]
+  ch <- as.numeric(sub(".* height='([0-9.]+)'.*", "\\1", cm)); cw <- as.numeric(sub(".* width='([0-9.]+)'.*", "\\1", cm))
+  panel_clips <- sub("^<clipPath id='([^']+)'>.*$", "\\1", cm)[ch > 100 & ch < 400 & cw > 100]
+  in_panel <- FALSE; in_layer <- NA_character_; depth <- 0L; panel_depth <- NA_integer_; layer_depth <- NA_integer_
+  untagged <- 0L; stray <- 0L; out_of_range <- 0L; malformed <- 0L; tagged <- 0L
+  for (s in x[-at]) {
+    if (startsWith(s, "<g")) {
+      depth <- depth + 1L
+      cp <- regmatches(s, regexec("^<g clip-path='url\\(#([^)]+)\\)'>$", s))[[1]]
+      if (length(cp) == 2 && cp[2] %in% panel_clips) { in_panel <- TRUE; panel_depth <- depth }
+      ly <- regmatches(s, regexec("^<g class='lyr-([a-z]+)'>$", s))[[1]]
+      if (length(ly) == 2) { in_layer <- ly[2]; layer_depth <- depth }
+      next
+    }
+    if (s == "</g>") {
+      if (!is.na(layer_depth) && depth == layer_depth) { in_layer <- NA_character_; layer_depth <- NA_integer_ }
+      if (!is.na(panel_depth) && depth == panel_depth) { in_panel <- FALSE; panel_depth <- NA_integer_ }
+      depth <- depth - 1L; next
+    }
+    has_tag <- grepl("data-[ed]=", s, fixed = FALSE)
+    tag <- regmatches(s, regexec(paste0("^<[a-z]+", PLAYER_TAG_RE, " "), s))[[1]]
+    if (has_tag && length(tag) == 0) { malformed <- malformed + 1L; next }
+    is_line <- grepl("^<(polyline|line)[ >]", s)
+    must <- in_panel && ((is.na(in_layer) && is_line && !grepl("stroke: #EBEBEB;", s, fixed = TRUE)) ||
+                         (!is.na(in_layer) && in_layer %in% c("labels", "names") && startsWith(s, "<text")))
+    may <- must || (in_panel && !is.na(in_layer) && in_layer %in% c("labels", "names") && grepl("^<(polygon|path|rect)[ >]", s))
+    if (must && !has_tag) untagged <- untagged + 1L
+    if (has_tag && !may) stray <- stray + 1L
+    if (has_tag) {
+      tagged <- tagged + 1L
+      e <- as.integer(sub(".* data-e='([0-9]+)'.*", "\\1", s))
+      d <- if (grepl(" data-d='", s, fixed = TRUE)) as.integer(sub(".* data-d='([0-9]+)'.*", "\\1", s)) else NA_integer_
+      if (e >= n_e || (!is.na(d) && (d >= n_d || !e %in% unlist(J$dups[[d + 1L]])))) out_of_range <- out_of_range + 1L
+    }
+  }
+  if (untagged) problems <- c(problems, sprintf("%d player lines, labels or names untagged", untagged))
+  if (stray) problems <- c(problems, sprintf("%d tags on elements that are not a player's", stray))
+  if (malformed) problems <- c(problems, sprintf("%d tags not in the format's form", malformed))
+  if (out_of_range) problems <- c(problems, sprintf("%d tags that are no row of the table", out_of_range))
+  if (tagged == 0) problems <- c(problems, "no element tagged")
+  problems
+}
+
 # ---- Output checks -----------------------------------------------------------------
 # `root` is the site root holding plots*/, data*/, team_breakdowns*/ and build/.
 # Needs the data loaded (for the facts the images must reflect); loads it if not.
@@ -360,6 +437,19 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
         rep <- check(rep, length(ps_plots) > 0 && n_ok == length(ps_plots),
                      sprintf("[%s/%s] %d of %d postseason overlays include %d (per manifest)", src, kind, n_ok, length(ps_plots), max_year))
       }
+      # the hover names: every chart of the site tagged, its ids complete, and every tooltip
+      # total the end of the player's drawn line, or explained by the one-season stays the
+      # team charts do not draw (tag_svg.R)
+      charts <- Filter(function(p) isTRUE(p$ok) && grepl("\\.svg$", p$file), m$plots)
+      untagged_charts <- vapply(Filter(function(p) is.null(p$tag_entities), charts), function(p) p$id, "")
+      rep <- check(rep, isTRUE(m$player_tags) && length(untagged_charts) == 0,
+                   sprintf("[%s/%s] every chart carries the hover names' player tags (%d untagged: %s)", src, kind, length(untagged_charts), paste(head(untagged_charts, 5), collapse = ", ")))
+      tag_n <- function(field) sum(vapply(charts, function(p) as.numeric(p[[field]] %||% 0), 0))
+      rep <- check(rep, tag_n("tag_ids_missing") == 0 && tag_n("tag_ids_malformed") == 0,
+                   sprintf("[%s/%s] every tagged player has a well-formed %s id (%d missing, %d malformed)", src, kind, label, tag_n("tag_ids_missing"), tag_n("tag_ids_malformed")))
+      rep <- check(rep, tag_n("tag_war_unexplained") == 0,
+                   sprintf("[%s/%s] every tooltip's total WAR is the end of the player's drawn line, or that plus one-season stays not drawn (%d of %d differ for no known reason; %d one-season stays)",
+                           src, kind, tag_n("tag_war_unexplained"), tag_n("tag_war_checked"), tag_n("tag_war_one_season_stays")))
       ids <- vapply(m$plots, function(p) p$id, character(1))
       exp_ids <- vapply(all_jobs(kind, src, root, PLOT_EXT), function(j) j$id, character(1))
       rep <- check(rep, setequal(ids, exp_ids), sprintf("[%s/%s] manifest lists exactly the expected %d jobs", src, kind, length(exp_ids)))
@@ -415,6 +505,11 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
         if (any(abs(lg_w[o][-length(o)] - gaps) > 0.011) || lg_w[o][length(o)] != 0) problems <- c(problems, "legend groups do not carry the distance to the next legend")
       }
       if (grepl("#FE01[A-D][01]", svg)) problems <- c(problems, "layer marks left in the file")
+      if (grepl("#FE02[0-9][01]", svg)) problems <- c(problems, "player-line marks left in the file")
+      # the hover names' player tags (tag_svg.R): every player line, label and name tagged,
+      # every tag resolving, the players' table well formed with well-formed ids
+      tag_problems <- check_player_tags(svg, sub("\\.svg$", "", in_root(f)))
+      if (length(tag_problems)) problems <- c(problems, paste("player tags:", paste(tag_problems, collapse = "; ")))
       drew <- layers_of[[in_root(f)]]
       for (ly in CHART_LAYERS[[if (grepl("^plots", basename(dirname(f)))) "grid" else "breakdown"]]) {
         blocks <- regmatches(svg, gregexpr(sprintf("(?s)<g class='lyr-%s'>.*?</g>", ly), svg, perl = TRUE))[[1]]
@@ -436,7 +531,7 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       if (length(problems)) sprintf("%s (%s)", basename(f), paste(problems, collapse = ", ")) else NULL
     }
     bad <- unlist(parallel::mclapply(svgs, scan_one, mc.cores = max(1, parallel::detectCores() - 2)))
-    rep <- check(rep, length(bad) == 0, sprintf("[%s] %d SVGs complete and balanced, with %s captions, both legends and their switchable layers (%d bad: %s)",
+    rep <- check(rep, length(bad) == 0, sprintf("[%s] %d SVGs complete and balanced, with %s captions, both legends, their switchable layers and every player line, label and name tagged for the hover names (%d bad: %s)",
                  src, length(svgs), label, length(bad), paste(head(bad, 4), collapse = "; ")))
     # labels, as counted in every finished chart by render.R (count_chart_problems()). The
     # count is only worth something if the markers it looked at are the chart's markers, so

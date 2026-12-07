@@ -532,6 +532,13 @@ generate_team_position_plot <- function(
   attr(p, "gap_names") <- gap_names %>% mutate(position = as.character(position))
   attr(p, "label_rows") <- top_labels %>% transmute(stint_id, position = as.character(position), label = name_common)
   attr(p, "name_geometry") <- list(gap_pt = NAME_GAP_PT, postseason_years = postseason_years)
+  # every season of every player of the chart at each position, the one-season stays the
+  # chart does not draw included: the years and WAR the page's tooltip gives for a player
+  # (tag_svg.R; his labels and gap-year names are read from the label layers themselves)
+  attr(p, "hover_seasons") <- p$data %>%
+    mutate(panel = as.character(position)) %>%
+    group_by(player_ID, panel, year_ID) %>%
+    summarise(WAR = sum(WAR), name = first(name_common), .groups = "drop")
   attr(p, "top_players") <- team_cum %>%
     filter(is_top) %>%
     group_by(position, player_ID, name_common) %>%

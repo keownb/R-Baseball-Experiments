@@ -200,6 +200,34 @@
     .hide-postseason .lgd-postseason { display: none; }
     @media (max-width: 720px) { .page-wide { padding: 0 12px; } }
   </style>
+  <style>
+    /* Hover names and player links (see the script): the invisible wide hit targets over
+       the player lines, the highlighted line, the names as links, and the player tooltip */
+    svg .hit-layer .hit { stroke: transparent !important; fill: none !important; stroke-width: var(--hitw, 4px) !important; pointer-events: stroke; cursor: pointer; }
+    svg .lyr-awards, svg .lyr-postseason, svg .hl-layer, svg rect { pointer-events: none; }
+    svg a.plink { cursor: pointer; }
+    svg a.plink:hover text { text-decoration: underline; }
+    .player-tip {
+      position: absolute;
+      display: none;
+      z-index: 30;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--accent);
+      padding: 6px 10px 7px;
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.4;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(28, 28, 30, 0.12);
+    }
+    .player-tip .tip-name { display: block; color: var(--accent); font-weight: 700; font-size: 14px; margin-top: 2px; }
+    .player-tip .tip-name:hover { text-decoration: underline; }
+    .player-tip .tip-meta { color: var(--muted); }
+    .player-tip .tip-dup { font-size: 12px; font-weight: 600; color: var(--ink); }
+    .player-tip .tip-site { margin-top: 4px; font-size: 11px; color: var(--muted); }
+  </style>
 </head>
 <body>
   <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
@@ -282,7 +310,7 @@
     </div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="plots/all_1901.svg?v=202612062112" alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="plots/all_1901.svg?v=202612070018" alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
       </div>
       <div class="team-tooltip" id="team-tooltip"></div>
     </div>
@@ -413,6 +441,7 @@
         currentUrl = url;
         setSwitchable(true);
         layoutLegends();
+        initPlayers(plotHolder.querySelector('svg'));   // hover names: this chart's players
         // Panzoom applies a transform on the next animation frame and works out the
         // allowed zoom from the chart's size as drawn at that moment, so the reset gets
         // a frame of its own, after any transform still waiting (frames wait while the
@@ -430,6 +459,7 @@
         img.onload = () => {
           if (seq !== loadSeq) return;
           plotHolder.replaceChildren(img);
+          initPlayers(null);                          // a picture has no hover names
           currentUrl = url;                           // this chart is on show: asking for it again changes nothing
           setSwitchable(false);
           requestAnimationFrame(resetZoom);
@@ -440,6 +470,7 @@
           p.className = 'plot-message';
           p.textContent = 'Chart not found. Rebuild the site with ./build.sh.';
           plotHolder.replaceChildren(p);
+          initPlayers(null);
           requestAnimationFrame(resetZoom);           // so the message is not left zoomed or panned out of sight
         };
         img.src = url;
@@ -481,7 +512,7 @@
 
       // One file per position and era: {pos}_{era}.svg
       const plotDir = war === 'fg' ? 'plots_fg' : 'plots';
-      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612062112`);
+      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612070018`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-labels', !labelsCheck.checked);
@@ -602,6 +633,8 @@
     });
 
     imageWrapper.addEventListener('mousemove', (e) => {
+      // a player's line or name under the pointer (or his tooltip): his tooltip, not the team's
+      if (playerHover.active || playerHover.overTip) { teamTooltip.style.display = 'none'; return; }
       const team = getGridTeam(e);
       if (team) {
         teamTooltip.textContent = GRID_NAMES[team];
@@ -625,6 +658,248 @@
     imageWrapper.addEventListener('mouseleave', () => {
       teamTooltip.style.display = 'none';
     });
+
+
+    // a player's panel as the tooltip names it: the club's name on the grid
+    const PANEL_LABEL = t => GRID_NAMES[t] || t;
+
+    // --- Hover names and player links ---
+    // Every player line in the chart (a top player's line, his dotted years away, a season
+    // segment of a z-score chart, a gap-year run, a faint grey roster line) carries a tag,
+    // data-e, naming a row of the chart's own table of players (the script.chart-entities
+    // inside the SVG, written by the build: tag_svg.R). Pointing at a line draws it thicker
+    // and darker and shows the player's name, his years with the club and his total WAR there;
+    // a click on the line, on his label or gap-year name, or on the name in the tooltip opens
+    // his page at Baseball-Reference (bWAR) or FanGraphs (fWAR) in a new tab. Lines drawn
+    // exactly on top of each other (data-d) list every player on them, each name a link; a
+    // click on such a line opens nothing. A line answers within 12 px on screen at any zoom,
+    // the nearest line winning; a drag is never a click.
+    const SVGNS = 'http://www.w3.org/2000/svg';
+    const HIT_PX = 12;                       // hit target width on screen, whatever the zoom
+    let PLAYERS = [], DUPS = [], PLAYER_SITE = '', WAR_LABEL = '';
+    const playerHover = { active: null, svg: null, hideTimer: null, overTip: false, tipKey: null };
+    let pressDown = null, dragDist = 0;      // this block's own press and travel (a drag is not a click)
+    const playerTip = document.createElement('div');
+    playerTip.className = 'player-tip panzoom-exclude';
+    imageWrapper.appendChild(playerTip);
+    playerTip.addEventListener('pointerenter', () => { playerHover.overTip = true; clearTimeout(playerHover.hideTimer); });
+    playerTip.addEventListener('pointerleave', () => { playerHover.overTip = false; scheduleHide(); });
+
+    const brUrl = id => `https://www.baseball-reference.com/players/${id[0]}/${id}.shtml`;
+    const fgUrl = id => `https://www.fangraphs.com/statss.aspx?playerid=${id}`;
+
+    // The chart's table of players: ids only; the addresses are built here. A player
+    // without an id has no address: his name is shown, but is not a link.
+    function readEntities(svg) {
+      const s = svg.querySelector('script.chart-entities');
+      if (!s) return { players: [], dups: [], src: '' };
+      const J = JSON.parse(s.textContent);
+      const F = J.fields.reduce((o, f, i) => (o[f] = i, o), {});
+      const players = J.e.map(r => {
+        const id = r[F.id], name = r[F.name];
+        const url = !id ? null : J.src === 'br' ? brUrl(id) : fgUrl(id);
+        return { id, name, panel: J.panels[r[F.panel]], years: r[F.years], war: r[F.war], url };
+      });
+      return { players, dups: J.dups || [], src: J.src };
+    }
+
+    function svgUnitsPerPx(svg) {
+      const r = svg.getBoundingClientRect();
+      return r.width ? svg.viewBox.baseVal.width / r.width : 1;
+    }
+    function updateHitWidth() {
+      const svg = playerHover.svg; if (!svg) return;
+      svg.style.setProperty('--hitw', (HIT_PX * svgUnitsPerPx(svg)).toFixed(3) + 'px');
+    }
+    function parsePts(el) {
+      if (el.tagName === 'line') return [[+el.getAttribute('x1'), +el.getAttribute('y1')], [+el.getAttribute('x2'), +el.getAttribute('y2')]];
+      return el.getAttribute('points').trim().split(/\s+/).map(p => p.split(',').map(Number));
+    }
+    function distToPts(pts, x, y) {
+      let best = Infinity;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+        const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)) : 0;
+        best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+      }
+      return best;
+    }
+    function darker(c, f) {
+      const m = /^#([0-9a-f]{6})$/i.exec(c || ''); if (!m) return '#333333';
+      const n = parseInt(m[1], 16), ch = s => Math.round(((n >> s) & 255) * f);
+      return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+    }
+    function rgbToHex(s) {
+      const m = /rgb\((\d+),\s*(\d+),\s*(\d+)/.exec(s || ''); if (!m) return s;
+      return '#' + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, '0')).join('');
+    }
+
+    // A chart placed in the page (or null: none, or a picture of one, which has no players)
+    function initPlayers(svg) {
+      clearTimeout(playerHover.hideTimer);       // whatever was shown for the last chart goes
+      playerTip.style.display = 'none'; playerTip.replaceChildren();
+      playerHover.svg = svg; playerHover.active = null; playerHover.overTip = false; playerHover.tipKey = null;
+      PLAYERS = []; DUPS = [];
+      if (!svg) return;
+      const ent = readEntities(svg);
+      PLAYERS = ent.players; DUPS = ent.dups;
+      PLAYER_SITE = ent.src === 'fg' ? 'FanGraphs' : 'Baseball-Reference';
+      WAR_LABEL = ent.src === 'fg' ? 'fWAR' : 'bWAR';
+      // each panel's lines get an invisible wide twin in a hit layer, over the lines but
+      // under that panel's award markers and labels
+      const byPanel = new Map();
+      for (const el of svg.querySelectorAll('polyline[data-e], line[data-e]')) {
+        const panel = el.parentNode;
+        if (!byPanel.has(panel)) byPanel.set(panel, []);
+        byPanel.get(panel).push(el);
+      }
+      for (const [panel, els] of byPanel) {
+        const firstLayer = [...panel.children].find(c => c.tagName === 'g' && /\blyr-/.test(c.getAttribute('class') || ''));
+        const before = firstLayer || els[els.length - 1].nextSibling;
+        const hl = document.createElementNS(SVGNS, 'g'); hl.setAttribute('class', 'hl-layer');
+        const hit = document.createElementNS(SVGNS, 'g'); hit.setAttribute('class', 'hit-layer');
+        panel.insertBefore(hl, before); panel.insertBefore(hit, before);
+        for (const el of els) {
+          const h = el.cloneNode(false);
+          h.removeAttribute('style'); h.setAttribute('class', 'hit');
+          h._src = el; h._pts = parsePts(el);
+          hit.appendChild(h);
+        }
+        panel._hl = hl;
+      }
+      // every name in the chart (top players' labels, gap-year names) becomes a link
+      for (const t of svg.querySelectorAll('text[data-e]')) {
+        const p = PLAYERS[+t.dataset.e];
+        if (!p.url) continue;
+        const a = document.createElementNS(SVGNS, 'a');
+        a.setAttribute('href', p.url); a.setAttribute('target', '_blank'); a.setAttribute('rel', 'noopener');
+        a.setAttribute('class', 'plink'); a.dataset.e = t.dataset.e;
+        const box = t.previousElementSibling && t.previousElementSibling.dataset.e === t.dataset.e ? t.previousElementSibling : null;
+        t.parentNode.insertBefore(a, box || t);
+        if (box) a.appendChild(box);
+        a.appendChild(t);
+      }
+      updateHitWidth();
+    }
+
+    // What is under the pointer: a name if one is on top, else the nearest line whose hit
+    // target the pointer is on. {es (rows of the table), key, panel} or null.
+    function pickAt(cx, cy) {
+      const svg = playerHover.svg; if (!svg) return null;
+      const stack = document.elementsFromPoint(cx, cy);
+      const top = stack[0];
+      if (top && top.closest) {
+        const a = top.closest('a.plink');
+        if (a) return { es: [+a.dataset.e], key: 'e' + a.dataset.e, panel: a.closest('g[clip-path]'), link: a };
+      }
+      const hits = stack.filter(el => el.classList && el.classList.contains('hit'));
+      if (!hits.length) return null;
+      const r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+      const x = vb.x + (cx - r.left) * vb.width / r.width, y = vb.y + (cy - r.top) * vb.height / r.height;
+      let best = null, bd = Infinity;
+      for (const h of hits) { const d = distToPts(h._pts, x, y); if (d < bd) { bd = d; best = h; } }
+      const d = best.dataset.d;
+      if (d !== undefined) return { es: DUPS[+d].slice(), key: 'd' + d, panel: best._src.parentNode };
+      return { es: [+best.dataset.e], key: 'e' + best.dataset.e, panel: best._src.parentNode };
+    }
+
+    // The pointed-at player's lines in that panel, drawn again 2 px wider and darker on top
+    function highlight(sel) {
+      const svg = playerHover.svg; if (!svg) return;
+      for (const g of svg.querySelectorAll('g.hl-layer')) g.replaceChildren();
+      if (!sel || !sel.panel || !sel.panel._hl) return;
+      const q = sel.es.map(e => `polyline[data-e="${e}"]:not(.hit), line[data-e="${e}"]:not(.hit)`).join(', ');
+      for (const el of sel.panel.querySelectorAll(q)) {
+        const c = el.cloneNode(false);
+        const st = el.style;
+        const w = parseFloat(st.strokeWidth) || 1;
+        const grey = /^#(BFBFBF|C0C0C0)/i.test(st.stroke) || st.strokeOpacity && +st.strokeOpacity < 1;
+        c.removeAttribute('data-e'); c.removeAttribute('data-d');
+        c.setAttribute('style', `stroke-width: ${Math.max(w + 2, 2.6)}; stroke: ${grey ? '#3a3a3a' : darker(rgbToHex(st.stroke), 0.72)}; stroke-linecap: round;` +
+          (st.strokeDasharray && st.strokeDasharray !== 'none' ? ` stroke-dasharray: ${st.strokeDasharray};` : ''));
+        sel.panel._hl.appendChild(c);
+      }
+    }
+
+    function tipEntry(p) {
+      const a = document.createElement(p.url ? 'a' : 'span');
+      if (p.url) { a.href = p.url; a.target = '_blank'; a.rel = 'noopener'; }
+      a.textContent = p.name; a.className = 'tip-name';
+      const d = document.createElement('div'); d.className = 'tip-meta';
+      d.textContent = `${PANEL_LABEL(p.panel)} · ${p.years} · ${p.war.toFixed(1)} ${WAR_LABEL}`;
+      return [a, d];
+    }
+    function showTip(sel, cx, cy) {
+      // the content is rebuilt only when the player (or players) under the pointer change
+      if (playerHover.tipKey !== sel.key) {
+        playerTip.replaceChildren();
+        if (sel.es.length > 1) {
+          const h = document.createElement('div'); h.className = 'tip-dup';
+          h.textContent = `${sel.es.length} players on this exact line:`;
+          playerTip.append(h);
+        }
+        for (const e of sel.es) playerTip.append(...tipEntry(PLAYERS[e]));
+        const s = document.createElement('div'); s.className = 'tip-site';
+        const p = PLAYERS[sel.es[0]];
+        s.textContent = sel.es.length > 1 ? `Click a name for its ${PLAYER_SITE} page ↗` :
+          p.url ? `Click for ${PLAYER_SITE} page ↗` : `No ${PLAYER_SITE} page known`;
+        playerTip.append(s);
+        playerHover.tipKey = sel.key;
+      }
+      playerTip.style.display = 'block';
+      const wr = imageWrapper.getBoundingClientRect();
+      let left = cx - wr.left + 14, top = cy - wr.top + 14;
+      if (left + playerTip.offsetWidth > imageWrapper.clientWidth) left = cx - wr.left - playerTip.offsetWidth - 10;
+      if (top + playerTip.offsetHeight > imageWrapper.clientHeight) top = cy - wr.top - playerTip.offsetHeight - 10;
+      playerTip.style.left = left + 'px'; playerTip.style.top = top + 'px';
+    }
+    // the tooltip stays a moment after the pointer leaves, so that its name can be clicked
+    function scheduleHide() {
+      clearTimeout(playerHover.hideTimer);
+      playerHover.hideTimer = setTimeout(() => {
+        if (playerHover.overTip || playerHover.active) return;
+        playerTip.style.display = 'none';
+      }, 350);
+    }
+
+    imageWrapper.addEventListener('pointermove', (e) => {
+      if (e.target.closest && e.target.closest('.player-tip')) return;
+      if (pressDown && dragDist > 5) return;          // panning: no hover changes
+      const sel = pickAt(e.clientX, e.clientY);
+      if ((sel && sel.key) !== (playerHover.active && playerHover.active.key)) highlight(sel);
+      playerHover.active = sel;
+      if (sel) {
+        clearTimeout(playerHover.hideTimer);
+        showTip(sel, e.clientX, e.clientY);
+        imageWrapper.style.cursor = 'pointer';
+      } else {
+        imageWrapper.style.cursor = '';
+        scheduleHide();
+      }
+    });
+    imageWrapper.addEventListener('pointerleave', () => { playerHover.active = null; highlight(null); scheduleHide(); });
+
+    // Clicks, heard on the way down so that they come before the page's own: a drag is never
+    // a click; a name opens its page (the link's own action); a line opens its player's page
+    // in a new tab (a line shared by several players opens nothing: its tooltip lists them);
+    // either way the page's own click (on the grid: open the team) is not run.
+    imageWrapper.addEventListener('pointerdown', (e) => { pressDown = { x: e.clientX, y: e.clientY }; dragDist = 0; }, true);
+    imageWrapper.addEventListener('pointermove', (e) => { if (pressDown) dragDist = Math.max(dragDist, Math.hypot(e.clientX - pressDown.x, e.clientY - pressDown.y)); }, true);
+    imageWrapper.addEventListener('click', (e) => {
+      const dragged = dragDist > 5; pressDown = null;
+      const link = e.target.closest && (e.target.closest('a.plink') || e.target.closest('.player-tip a'));
+      if (link) { if (dragged) e.preventDefault(); e.stopPropagation(); return; }
+      if (e.target.closest && e.target.closest('.player-tip')) { e.stopPropagation(); return; }
+      if (dragged) return;
+      const sel = pickAt(e.clientX, e.clientY);
+      if (sel) {
+        if (sel.es.length === 1 && PLAYERS[sel.es[0]].url) window.open(PLAYERS[sel.es[0]].url, '_blank', 'noopener');
+        e.stopPropagation();
+      }
+    }, true);
+    panzoomContainer.addEventListener('panzoomchange', updateHitWidth);
+    window.addEventListener('resize', updateHitWidth);
 
     // Initialize
     updatePlot();
