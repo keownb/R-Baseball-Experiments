@@ -13,194 +13,184 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚾</text></svg>">
   <script src="vendor/panzoom-4.5.1.min.js"></script>
   <style>
+    /* Shared page styles (the same block in index, war_explorer, team_breakdown, about, changelog). */
+    :root {
+      --page: #f7f6f2;
+      --surface: #ffffff;
+      --ink: #1c1c1e;
+      --muted: #636366;
+      --rule: #dedcd4;
+      --accent: #1d3557;              /* the one accent */
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+      --measure: 65ch;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #1a1a2e;
-      color: #e0e0e0;
+      font-family: var(--sans);
+      background: var(--page);
+      color: var(--ink);
       min-height: 100vh;
-      padding: 20px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.5;
     }
-    .nav {
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    p, li { max-width: var(--measure); }
+
+    /* quiet narrow-screen note, replaces the yellow banners */
+    .narrow-note {
+      display: none;
+      font-size: 13px;
+      color: var(--muted);
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--rule);
+    }
+    @media (max-width: 720px) { .narrow-note { display: block; } }
+
+    /* slim masthead used on the chart pages */
+    .masthead {
       display: flex;
+      align-items: baseline;
       justify-content: space-between;
-      max-width: 2400px;
-      margin: 0 auto 16px;
-      font-size: 14px;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 14px 0 10px;
+      border-bottom: 1px solid var(--rule);
     }
-    .nav a {
-      color: #7ec8e3;
-      text-decoration: none;
+    .masthead h1 {
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: 1.45rem;
+      letter-spacing: -0.005em;
     }
-    .nav a:hover { text-decoration: underline; }
-    h1 {
-      text-align: center;
-      color: #fff;
-      margin-bottom: 10px;
-      font-size: 1.6rem;
+    .masthead h1 a { color: var(--ink); }
+    .masthead h1 .page-name { font-weight: 400; color: var(--muted); }
+    .masthead nav { font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+
+    footer {
+      margin-top: 32px;
+      padding: 16px 0 24px;
+      border-top: 1px solid var(--rule);
+      color: var(--muted);
+      font-size: 13px;
     }
-    .intro {
-      background: #16213e;
-      border: 1px solid #1f3460;
-      border-radius: 8px;
-      padding: 18px 24px;
-      margin: 0 auto 20px;
-      max-width: 2400px;
-    }
-    .intro p {
-      line-height: 1.6;
-      color: #b0b0c8;
-      font-size: 0.92rem;
-    }
+
+    /* ---- chart pages ---- */
+    .page-wide { padding: 0 24px; max-width: 2400px; margin: 0 auto; }
     .controls {
       display: flex;
-      gap: 20px;
-      justify-content: center;
-      align-items: flex-end;
+      align-items: center;
+      gap: 8px 22px;
       flex-wrap: wrap;
-      margin: 0 auto 20px;
-      padding: 18px 24px;
-      background: #16213e;
-      border: 1px solid #1f3460;
-      border-radius: 8px;
-      max-width: 2400px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--rule);
     }
-    .control-group {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .control-group label {
+    .control-group { display: flex; align-items: center; gap: 8px; }
+    .control-group > label {
+      font-size: 12px;
       font-weight: 600;
-      color: #8888aa;
-      font-size: 13px;
+      color: var(--muted);
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.04em;
     }
     select {
-      padding: 9px 14px;
-      font-size: 15px;
-      border: 2px solid #1f3460;
-      border-radius: 6px;
-      background: #0f1a36;
-      color: #e0e0e0;
-      cursor: pointer;
-      min-width: 180px;
-    }
-    select:hover { border-color: #7ec8e3; }
-    select:focus {
-      outline: none;
-      border-color: #7ec8e3;
-      box-shadow: 0 0 0 3px rgba(126,200,227,0.2);
-    }
-    .checkbox-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 9px 0;
-    }
-    .checkbox-group input[type="checkbox"] {
-      width: 16px;
-      height: 16px;
-      accent-color: #7ec8e3;
-      cursor: pointer;
-    }
-    .checkbox-group label {
+      font: inherit;
       font-size: 14px;
-      color: #c0c0d0;
+      padding: 5px 8px;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      background: var(--surface);
+      color: var(--ink);
       cursor: pointer;
-      font-weight: 500;
     }
+    select:hover, select:focus { border-color: var(--accent); outline: none; }
+    .checkbox-group { display: flex; align-items: center; gap: 6px; }
+    .checkbox-group input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+    .checkbox-group label { font-size: 14px; color: var(--ink); cursor: pointer; }
+    .controls .spacer { flex: 1 1 auto; }
     .reset-btn {
-      padding: 9px 18px;
+      font: inherit;
       font-size: 13px;
-      background: #2a2a4a;
-      color: #c0c0d0;
-      border: 2px solid #1f3460;
-      border-radius: 6px;
+      padding: 5px 12px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
       cursor: pointer;
-      font-weight: 600;
     }
-    .reset-btn:hover {
-      background: #3a3a5a;
-      border-color: #7ec8e3;
-    }
-    .plot-container {
-      background: #16213e;
-      border: 1px solid #1f3460;
-      border-radius: 8px;
-      padding: 15px;
-      overflow: hidden;
-      max-width: 2400px;
-      margin: 0 auto;
-    }
-    .plot-header {
+    .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .plot-header {                  /* a slim line over the chart: the hint only (the chart carries its own title) */
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-      padding: 0 5px;
+      justify-content: flex-end;
+      padding: 6px 0;
     }
-    .plot-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: #e0e0e0;
-    }
-    .zoom-hint {
-      font-size: 13px;
-      color: #aaa;
-    }
+    .zoom-hint { font-size: 13px; color: var(--muted); }
     .image-wrapper {
       width: 100%;
       height: 85vh;
       overflow: hidden;
       cursor: grab;
-      border: 1px solid #1f3460;
-      border-radius: 4px;
-      background: #0d1321;
+      border: 1px solid var(--rule);
+      background: var(--surface);
       position: relative;
     }
     .image-wrapper:active { cursor: grabbing; }
-    .pan-indicator {
-      position: absolute;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 60px;
-      background: linear-gradient(transparent, rgba(13, 19, 33, 0.9));
-      display: flex;
-      align-items: flex-end;
-      justify-content: center;
-      padding-bottom: 10px;
-      pointer-events: none;
-      z-index: 10;
-      transition: opacity 0.3s ease;
-    }
-    .pan-indicator span {
-      color: #7ec8e3;
-      font-size: 13px;
-      animation: bounce 1.5s infinite;
-    }
-    @keyframes bounce {
-      0%, 100% { transform: translateY(0); }
-      50% { transform: translateY(-6px); }
-    }
-    .panzoom-container svg {
-      width: 100%;
-      height: auto;
-      display: block;
-    }
+    .panzoom-container svg { width: 100%; height: auto; display: block; }
     .plot-message {
-      color: #8888aa;
-      background: #fff;
+      color: var(--muted);
+      background: var(--surface);
       padding: 60px 20px;
       text-align: center;
       font-size: 14px;
-      /* as tall as the frame around it: Panzoom zooms in on anything shorter to fill
-         the frame, and would start the chart zoomed in after it */
-      min-height: 100vh;
-      box-sizing: border-box;
+      min-height: 100vh;   /* as tall as the frame: see the live page's note on Panzoom */
+      max-width: none;
     }
+    .team-tooltip {
+      position: absolute;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 4px 8px;
+      border: 1px solid var(--rule);
+      font-size: 13px;
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 20;
+      white-space: nowrap;
+      display: none;
+    }
+    .era-info { font-size: 13px; color: var(--muted); padding: 8px 0 0; max-width: var(--measure); }
+
+    details.how-to {
+      margin-top: 20px;
+      border-top: 1px solid var(--rule);
+      padding-top: 12px;
+    }
+    details.how-to summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    details.how-to p { margin-top: 12px; font-size: 15px; line-height: 1.6; }
+    .intro-plain { padding: 12px 0 4px; font-size: 15px; line-height: 1.6; }
+
+    /* ---- text pages (index, about) ---- */
+    .page-text { max-width: 1600px; margin: 0 auto; padding: 0 32px; }
+    .lede-head { padding: 48px 0 20px; border-bottom: 1px solid var(--rule); }
+    .lede-head h1 {
+      font-family: var(--serif);
+      font-size: 2.6rem;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .lede-head .subtitle { color: var(--muted); font-size: 1.1rem; margin-top: 6px; }
+    .lede-head .tagline { margin-top: 14px; font-size: 1rem; line-height: 1.65; }
+    .lede-head nav { margin-top: 14px; font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  </style>
+  <style>
     /* Each chart is one SVG with every overlay drawn in it as a group of its own;
        the checkboxes show and hide the groups (see README, "Switchable layers"). */
     .hide-awards .lyr-awards,
@@ -209,52 +199,16 @@
     .hide-labels .lyr-labels,
     .hide-awards .lgd-awards,
     .hide-postseason .lgd-postseason { display: none; }
-    footer {
-      text-align: center;
-      max-width: 2400px;
-      margin: 30px auto 0;
-      padding: 20px;
-      color: #555;
-      font-size: 13px;
-      border-top: 1px solid #1f3460;
-    }
-    footer a {
-      color: #7ec8e3;
-      text-decoration: none;
-    }
-    footer a:hover { text-decoration: underline; }
-    .mobile-warning {
-      display: none;
-      background: #f5c518;
-      color: #1a1a2e;
-      text-align: center;
-      padding: 10px 20px;
-      font-weight: 700;
-      font-size: 14px;
-    }
-    @media (max-width: 720px) {
-      .mobile-warning { display: block; }
-    }
+    @media (max-width: 720px) { .page-wide { padding: 0 12px; } }
   </style>
 </head>
 <body>
-  <div class="mobile-warning">⚠️ Built for large displays. Best viewed on desktop.</div>
-  <div class="nav" style="max-width:2400px;">
-    <div><a href="./">← Home</a> · <a href="about">About</a> · <a href="changelog">Changelog</a></div>
-    <div><a href="war_explorer" id="nav-explorer">← Grid Explorer</a></div>
-  </div>
-
-  <div class="intro">
-    <p>
-      A per-team breakdown of cumulative WAR, split into 9 facets — one for each fielding position
-      (C, 1B, 2B, SS, 3B, OF, SP, RP, DH). See how a single franchise has built value at each
-      position across its history. Toggle between linear and log scales, z-score line widths, and
-      overlay award markers or postseason indicators. The names over the thinner lines (the best
-      player of a stretch when none of the top five was playing) can be switched off, and so can
-      the top players' name labels, to see the lines and markers with nothing over them.
-    </p>
-  </div>
-
+  <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
+  <div class="page-wide">
+  <header class="masthead">
+    <h1><a href="./">MLB Franchise WAR</a> <span class="page-name">· Team Breakdown</span></h1>
+    <nav><a href="./">Home</a><a href="about">About</a><a href="changelog">Changelog</a><a href="war_explorer" id="nav-explorer">← Grid Explorer</a></nav>
+  </header>
   <div class="controls">
     <div class="control-group">
       <label for="team">Team</label>
@@ -329,7 +283,6 @@
     </div>
 
     <div class="control-group">
-      <label>&nbsp;</label>
       <div class="checkbox-group">
         <input type="checkbox" id="awards">
         <label for="awards">Awards</label>
@@ -337,7 +290,6 @@
     </div>
 
     <div class="control-group">
-      <label>&nbsp;</label>
       <div class="checkbox-group">
         <input type="checkbox" id="postseason">
         <label for="postseason">Postseason</label>
@@ -345,7 +297,6 @@
     </div>
 
     <div class="control-group">
-      <label>&nbsp;</label>
       <div class="checkbox-group">
         <input type="checkbox" id="names" checked>
         <label for="names" title="Names of the best players of gap years (the thinner lines in the team's second colour)">Gap-Year Names</label>
@@ -353,29 +304,39 @@
     </div>
 
     <div class="control-group">
-      <label>&nbsp;</label>
       <div class="checkbox-group">
         <input type="checkbox" id="labels" checked>
         <label for="labels" title="The top players' name labels. Switch them off to see every line and marker with nothing over it.">Top-Player Names</label>
       </div>
     </div>
 
+    <span class="spacer"></span>
     <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
-    <button class="reset-btn" id="share-link" title="Copy shareable link">📋 Copy Link</button>
+    <button class="reset-btn" id="share-link" title="Copy shareable link">Copy link</button>
   </div>
 
   <div class="plot-container">
     <div class="plot-header">
-      <div class="plot-title" id="plot-title">Seattle Mariners — Position Breakdown (Linear, Constant Width)</div>
-      <div class="zoom-hint">🔍 Scroll to pan · ⌘/Ctrl+scroll to zoom · Drag to pan</div>
+      <div class="zoom-hint">Scroll to pan · ⌘/Ctrl+scroll to zoom · Drag to pan</div>
     </div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612061528" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612062112" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
       </div>
-      <div class="pan-indicator" id="pan-indicator"><span>↓ Drag to see more positions ↓</span></div>
     </div>
   </div>
+
+  <details class="how-to">
+    <summary>About this view</summary>
+    <p>
+      A per-team breakdown of cumulative WAR, split into 9 facets — one for each fielding position
+      (C, 1B, 2B, SS, 3B, OF, SP, RP, DH). See how a single franchise has built value at each
+      position across its history. Toggle between linear and log scales, z-score line widths, and
+      overlay award markers or postseason indicators. The names over the thinner lines (the best
+      player of a stretch when none of the top five was playing) can be switched off, and so can
+      the top players' name labels, to see the lines and markers with nothing over them.
+    </p>
+  </details>
 
   <footer>
     Data: <a href="https://www.baseball-reference.com/data/" target="_blank">Baseball Reference WAR</a> ·
@@ -383,7 +344,7 @@
     Position data: <a href="https://cran.r-project.org/package=Lahman" target="_blank">Lahman Database</a> ·
     <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">Source Code</a>
   </footer>
-
+  </div>
   <script>
     const teamNames = {
       BAL: 'Baltimore Orioles', BOS: 'Boston Red Sox', NYY: 'New York Yankees',
@@ -407,7 +368,6 @@
     const namesCheck = document.getElementById('names');
     const labelsCheck = document.getElementById('labels');
     const plotHolder = document.getElementById('plot-holder');
-    const plotTitle = document.getElementById('plot-title');
     const resetBtn = document.getElementById('reset-zoom');
     const panzoomContainer = document.getElementById('panzoom-container');
     const imageWrapper = document.getElementById('image-wrapper');
@@ -451,7 +411,7 @@
 
     // On a touch screen the hint should not talk about a mouse wheel
     if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) {
-      document.querySelector('.zoom-hint').textContent = '🔍 Drag to pan · pinch to zoom';
+      document.querySelector('.zoom-hint').textContent = 'Drag to pan · pinch to zoom';
     }
 
     // --- URL state: read params on load ---
@@ -560,18 +520,12 @@
 
       // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612061528`);
+      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612062112`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-names', !showNames);
       plotHolder.classList.toggle('hide-labels', !labelsCheck.checked);
       layoutLegends();
-
-      // Title
-      const name = teamNames[team] || team;
-      const scaleLabel = scale === 'linear' ? 'Linear' : 'Log';
-      const widthLabel = width === 'const' ? 'Constant Width' : 'Z-Score Width';
-      plotTitle.textContent = `${name} — Position Breakdown (${scaleLabel}, ${widthLabel})${war === 'fg' ? ' · fWAR' : ''}`;
 
       // Update URL without adding history entry
       const params = new URLSearchParams();
@@ -606,8 +560,8 @@
       // the clipboard API exists only on https and localhost
       if (!navigator.clipboard) { byHand(); return; }
       navigator.clipboard.writeText(url).then(() => {
-        btn.textContent = '✓ Copied!';
-        setTimeout(() => { btn.textContent = '📋 Copy Link'; }, 1500);
+        btn.textContent = 'Copied';
+        setTimeout(() => { btn.textContent = 'Copy link'; }, 1500);
       }, byHand);
     });
 

@@ -12,120 +12,214 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚾</text></svg>">
   <style>
+    /* Shared page styles (the same block in index, war_explorer, team_breakdown, about, changelog). */
+    :root {
+      --page: #f7f6f2;
+      --surface: #ffffff;
+      --ink: #1c1c1e;
+      --muted: #636366;
+      --rule: #dedcd4;
+      --accent: #1d3557;              /* the one accent */
+      --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+      --measure: 65ch;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background: #1a1a2e;
-      color: #e0e0e0;
+      font-family: var(--sans);
+      background: var(--page);
+      color: var(--ink);
       min-height: 100vh;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.5;
     }
-    .display-warning {
-      background: #f5c518;
-      color: #1a1a2e;
-      text-align: center;
-      padding: 10px 20px;
-      font-weight: 700;
-      font-size: 14px;
-    }
-    .container {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 40px 20px;
-    }
-    h1 {
-      text-align: center;
-      font-size: 2.2rem;
-      color: #fff;
-      margin-bottom: 8px;
-    }
-    .subtitle {
-      text-align: center;
-      color: #8888aa;
-      font-size: 1rem;
-      margin-bottom: 40px;
-    }
-    .section {
-      background: #16213e;
-      border-radius: 10px;
-      padding: 28px 32px;
-      margin-bottom: 24px;
-      border: 1px solid #1f3460;
-    }
-    .section h2 {
-      color: #7ec8e3;
-      font-size: 1.2rem;
-      margin-bottom: 12px;
-    }
-    .section p {
-      line-height: 1.7;
-      color: #c0c0d0;
-      margin-bottom: 12px;
-    }
-    .section p:last-child { margin-bottom: 0; }
-    .cards {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 24px;
-      margin-bottom: 24px;
-    }
-    .card {
-      background: #16213e;
-      border: 1px solid #1f3460;
-      border-radius: 10px;
-      padding: 32px;
-      text-decoration: none;
-      transition: border-color 0.2s, transform 0.2s;
-    }
-    .card:hover {
-      border-color: #7ec8e3;
-      transform: translateY(-3px);
-    }
-    .card h3 {
-      color: #7ec8e3;
-      font-size: 1.3rem;
-      margin-bottom: 10px;
-    }
-    .card p {
-      color: #a0a0b8;
-      line-height: 1.6;
-      font-size: 0.95rem;
-    }
-    .card .arrow {
-      display: inline-block;
-      margin-top: 16px;
-      color: #7ec8e3;
-      font-weight: 600;
-      font-size: 0.9rem;
-    }
-    footer {
-      text-align: center;
-      margin-top: 40px;
-      padding: 20px;
-      color: #666;
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    p, li { max-width: var(--measure); }
+
+    /* quiet narrow-screen note, replaces the yellow banners */
+    .narrow-note {
+      display: none;
       font-size: 13px;
-      border-top: 1px solid #1f3460;
+      color: var(--muted);
+      padding: 8px 16px;
+      border-bottom: 1px solid var(--rule);
     }
-    footer a {
-      color: #7ec8e3;
-      text-decoration: none;
+    @media (max-width: 720px) { .narrow-note { display: block; } }
+
+    /* slim masthead used on the chart pages */
+    .masthead {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+      padding: 14px 0 10px;
+      border-bottom: 1px solid var(--rule);
     }
-    footer a:hover { text-decoration: underline; }
-    a { color: #7ec8e3; }
+    .masthead h1 {
+      font-family: var(--serif);
+      font-weight: 700;
+      font-size: 1.45rem;
+      letter-spacing: -0.005em;
+    }
+    .masthead h1 a { color: var(--ink); }
+    .masthead h1 .page-name { font-weight: 400; color: var(--muted); }
+    .masthead nav { font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+
+    footer {
+      margin-top: 32px;
+      padding: 16px 0 24px;
+      border-top: 1px solid var(--rule);
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    /* ---- chart pages ---- */
+    .page-wide { padding: 0 24px; max-width: 2400px; margin: 0 auto; }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px 22px;
+      flex-wrap: wrap;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--rule);
+    }
+    .control-group { display: flex; align-items: center; gap: 8px; }
+    .control-group > label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    select {
+      font: inherit;
+      font-size: 14px;
+      padding: 5px 8px;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      background: var(--surface);
+      color: var(--ink);
+      cursor: pointer;
+    }
+    select:hover, select:focus { border-color: var(--accent); outline: none; }
+    .checkbox-group { display: flex; align-items: center; gap: 6px; }
+    .checkbox-group input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+    .checkbox-group label { font-size: 14px; color: var(--ink); cursor: pointer; }
+    .controls .spacer { flex: 1 1 auto; }
+    .reset-btn {
+      font: inherit;
+      font-size: 13px;
+      padding: 5px 12px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    .plot-header {                  /* a slim line over the chart: the hint only (the chart carries its own title) */
+      display: flex;
+      justify-content: flex-end;
+      padding: 6px 0;
+    }
+    .zoom-hint { font-size: 13px; color: var(--muted); }
+    .image-wrapper {
+      width: 100%;
+      height: 85vh;
+      overflow: hidden;
+      cursor: grab;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      position: relative;
+    }
+    .image-wrapper:active { cursor: grabbing; }
+    .panzoom-container svg { width: 100%; height: auto; display: block; }
+    .plot-message {
+      color: var(--muted);
+      background: var(--surface);
+      padding: 60px 20px;
+      text-align: center;
+      font-size: 14px;
+      min-height: 100vh;   /* as tall as the frame: see the live page's note on Panzoom */
+      max-width: none;
+    }
+    .team-tooltip {
+      position: absolute;
+      background: var(--surface);
+      color: var(--ink);
+      padding: 4px 8px;
+      border: 1px solid var(--rule);
+      font-size: 13px;
+      font-weight: 600;
+      pointer-events: none;
+      z-index: 20;
+      white-space: nowrap;
+      display: none;
+    }
+    .era-info { font-size: 13px; color: var(--muted); padding: 8px 0 0; max-width: var(--measure); }
+
+    details.how-to {
+      margin-top: 20px;
+      border-top: 1px solid var(--rule);
+      padding-top: 12px;
+    }
+    details.how-to summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+    details.how-to p { margin-top: 12px; font-size: 15px; line-height: 1.6; }
+    .intro-plain { padding: 12px 0 4px; font-size: 15px; line-height: 1.6; }
+
+    /* ---- text pages (index, about) ---- */
+    .page-text { max-width: 1600px; margin: 0 auto; padding: 0 32px; }
+    .lede-head { padding: 48px 0 20px; border-bottom: 1px solid var(--rule); }
+    .lede-head h1 {
+      font-family: var(--serif);
+      font-size: 2.6rem;
+      line-height: 1.15;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .lede-head .subtitle { color: var(--muted); font-size: 1.1rem; margin-top: 6px; }
+    .lede-head .tagline { margin-top: 14px; font-size: 1rem; line-height: 1.65; }
+    .lede-head nav { margin-top: 14px; font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+  </style>
+  <style>
+    .section { padding: 28px 0; border-bottom: 1px solid var(--rule); }
+    .section h2 { font-family: var(--serif); font-size: 1.45rem; font-weight: 700; margin-bottom: 12px; }
+    .section p { line-height: 1.7; margin-bottom: 12px; }
+    .section p:last-child { margin-bottom: 0; }
+    .section ul { margin: 8px 0 0 22px; line-height: 1.7; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 65ch)); gap: 40px; padding: 28px 0; border-bottom: 1px solid var(--rule); }
+    .card { color: var(--ink); text-decoration: none; display: block; }
+    .card:hover { text-decoration: none; }
+    .card h3 { font-family: var(--serif); font-size: 1.25rem; color: var(--accent); margin-bottom: 6px; }
+    .card:hover h3 { text-decoration: underline; }
+    .card p { color: var(--muted); line-height: 1.6; font-size: 0.95rem; }
+    .card .arrow { display: inline-block; margin-top: 10px; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+    footer { border-top: 0; margin-top: 0; }
+    @media (max-width: 720px) { .cards { grid-template-columns: 1fr; } .lede-head h1 { font-size: 1.9rem; } .page-text { padding: 0 16px; } }
   </style>
 </head>
 <body>
-  <div class="display-warning">⚠️ Built for 27″+ displays. Not remotely usable on mobile.</div>
+  <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
 
-  <div class="container">
-    <h1>⚾ About This Project</h1>
-    <p class="subtitle">Methodology, data sources, and background</p>
-
-    <p style="text-align: center; margin-bottom: 40px; font-size: 1.05rem;">
-      <a href="./">← Back to Home</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-      <a href="war_explorer">30-Team Grid Explorer</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-      <a href="team_breakdown">Single-Team Position Breakdown</a>&nbsp;&nbsp;·&nbsp;&nbsp;
-      <a href="changelog">Changelog</a>
-    </p>
+  <div class="page-text">
+    <header class="lede-head">
+      <h1>About This Project</h1>
+      <p class="subtitle">Methodology, data sources, and background</p>
+      <nav>
+        <a href="./">Home</a>
+        <a href="war_explorer">30-Team Grid Explorer</a>
+        <a href="team_breakdown">Single-Team Position Breakdown</a>
+        <a href="changelog">Changelog</a>
+      </nav>
+    </header>
 
     <div class="section">
       <h2>What Is This?</h2>
@@ -279,7 +373,7 @@
         oughts at USS Mariner and Lookout Landing.
       </p>
       <p>Known issues and possible quibbles:</p>
-      <ul style="margin: 8px 0 0 24px; color: #c0c0d0; line-height: 1.7;">
+      <ul>
         <li>Position categorization is somewhat fraught — we assign each player to the position where they logged the most games for that franchise.</li>
         <li>NL teams show a DH facet in the team breakdown. This reflects interleague play (1997–2019),
             the COVID-era universal DH (2020), and the permanent universal DH (2022–present). Pre-2022
