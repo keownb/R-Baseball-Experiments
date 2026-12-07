@@ -137,14 +137,18 @@
       position: relative;
     }
     .image-wrapper:active { cursor: grabbing; }
-    .legend-pin {                   /* the chart's legend row again, kept in sight: it sticks to the top of the window */
+    .legend-pin {                   /* the chart's legend row again, shown when the chart's own row is out of sight: it sticks to the top of the window */
       position: sticky;
       top: 0;
       z-index: 6;
       background: var(--surface);
       border: 1px solid var(--rule);
-      border-bottom: 0;
+      opacity: 0;                   /* hidden while the chart's own legend row is in sight (updateLegendPin) */
+      pointer-events: none;
+      transition: opacity 0.18s ease;
     }
+    .legend-pin.is-shown { opacity: 1; pointer-events: auto; }
+    @media (prefers-reduced-motion: reduce) { .legend-pin { transition: none; } }
     .legend-pin svg { width: 100%; height: auto; display: block; }
     .panzoom-container svg { width: 100%; height: auto; display: block; }
     .plot-message {
@@ -553,14 +557,16 @@
     // and whatever else the chart draws in that row beside them (the team chart's line
     // legends). A legend that is switched off is hidden in the strip by the same classes.
     const legendPin = document.getElementById('legend-pin');
+    let pinRow = null, pinFrame = 0;          // the chart's legend row in chart points; a pending look at it
     const PIN_ABOVE = 15, PIN_BELOW = 7;      // the row, in chart points above and below a legend title's baseline
     function renderLegendPin() {
       const chart = plotHolder.querySelector('svg');
       const groups = chart ? [...chart.querySelectorAll('g.lgd')] : [];
       const title = groups.length ? groups[0].querySelector('text') : null;
       legendPin.replaceChildren();
-      if (!title || !chart.viewBox.baseVal.width) { legendPin.hidden = true; return; }
+      if (!title || !chart.viewBox.baseVal.width) { legendPin.hidden = true; pinRow = null; return; }
       const base = parseFloat(title.getAttribute('y')), top = base - PIN_ABOVE, height = PIN_ABOVE + PIN_BELOW;
+      pinRow = { top, height };
       const strip = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       strip.setAttribute('viewBox', `${chart.viewBox.baseVal.x} ${top} ${chart.viewBox.baseVal.width} ${height}`);
       strip.setAttribute('role', 'img');
@@ -585,7 +591,34 @@
       legendPin.className = 'legend-pin ' + [...plotHolder.classList].filter(c => c.startsWith('hide-')).join(' ');
       legendPin.appendChild(strip);
       legendPin.hidden = false;
+      updateLegendPin();
     }
+
+    // The strip is shown only while the chart's own legend row is out of sight: scrolled out
+    // of the window with the page, or panned or zoomed out of the frame. It takes no room of
+    // its own (it lies over the top of the frame), so nothing moves when it fades in or out.
+    function updateLegendPin() {
+      const chart = plotHolder.querySelector('svg');
+      let show = false;
+      if (!legendPin.hidden && chart && pinRow && chart.viewBox.baseVal.height) {
+        legendPin.style.marginBottom = -legendPin.offsetHeight + 'px';
+        const box = chart.getBoundingClientRect(), view = chart.viewBox.baseVal;
+        const top = box.top + (pinRow.top - view.y) / view.height * box.height;
+        const bottom = top + pinRow.height / view.height * box.height;
+        const frame = imageWrapper.getBoundingClientRect();
+        const seen = Math.min(bottom, frame.bottom, window.innerHeight) - Math.max(top, frame.top, 0);
+        show = seen < (bottom - top) / 2;            // less than half of the chart's own row is in sight
+      }
+      legendPin.classList.toggle('is-shown', show);
+      legendPin.setAttribute('aria-hidden', show ? 'false' : 'true');
+    }
+    function legendPinSoon() {
+      if (pinFrame) return;
+      pinFrame = requestAnimationFrame(() => { pinFrame = 0; updateLegendPin(); });
+    }
+    window.addEventListener('scroll', legendPinSoon, { passive: true });
+    window.addEventListener('resize', legendPinSoon);
+    panzoomContainer.addEventListener('panzoomchange', legendPinSoon);
 
     function updatePlot() {
       const position = positionSelect.value;
