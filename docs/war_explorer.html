@@ -210,9 +210,8 @@
     .era-info { font-size: 13px; color: var(--muted); padding: 8px 0 0; max-width: var(--measure); }
 
     details.how-to {
-      margin-top: 20px;
-      border-top: 1px solid var(--rule);
-      padding-top: 12px;
+      padding: 2px 0 10px;
+      max-width: var(--measure);
     }
     details.how-to summary {
       cursor: pointer;
@@ -221,7 +220,7 @@
       color: var(--accent);
     }
     details.how-to p { margin-top: 12px; font-size: 15px; line-height: 1.6; }
-    .intro-plain { padding: 12px 0 4px; font-size: 15px; line-height: 1.6; }
+    .intro-plain { padding: 12px 0 4px; font-size: 15px; line-height: 1.6; max-width: var(--measure); }
 
     /* ---- text pages (index, about) ---- */
     .page-text { max-width: 1600px; margin: 0 auto; padding: 0 32px; }
@@ -281,8 +280,25 @@
   <div class="page-wide">
   <header class="masthead">
     <h1><a href="./">MLB Franchise WAR</a> <span class="page-name">· Grid Explorer</span></h1>
-    <nav><a href="./">Home</a><a href="about">About</a><a href="changelog">Changelog</a><a href="team_breakdown" id="nav-breakdown">Team Breakdown →</a></nav>
+    <nav><a href="./">Home</a><a href="about">About</a><a href="changelog">AI Changelog</a><a href="team_breakdown" id="nav-breakdown">Team Breakdown →</a></nav>
   </header>
+  <p class="intro-plain" id="view-intro">
+    This graph shows the top players by cumulative WAR for each of MLB’s 30 franchises. It’s useful
+    for comparing team-defining players and seeing which positions teams have historically been
+    strong or weak at. Dotted lines indicate years when a player was with another team or otherwise
+    not playing.
+  </p>
+  <details class="how-to" id="about-view">
+    <summary>About this view</summary>
+    <p><em>Mouse over any line for player details, or click a team to open its full position breakdown.</em></p>
+    <p><strong>Position:</strong> Filters by position. Players are assigned to the position where they played the most games with that team.</p>
+    <p><strong>Era:</strong> Filters by era for fairer comparisons with expansion teams. Top players of pre-expansion teams are picked by WAR within that era, but each line shows their entire total with the team.</p>
+    <p><strong>WAR Source:</strong> FanGraphs vs Baseball-Reference. The biggest difference is that fWAR measures pitching only based on outcomes a pitcher directly controls, and includes catcher framing. There are smaller differences in how they measure offense and defense. If you don’t already have an opinion, either is fine.</p>
+    <p><strong>Player:</strong> Search for players on this chart by name; click to jump to their line.</p>
+    <p><strong>Awards:</strong> Toggles whether MVP, Cy Young, and All-Star awards are shown.</p>
+    <p><strong>Postseason:</strong> Toggles whether postseason outcomes are shown; these lines represent the farthest a team got, so an LCS line indicates a team won the LCS for their league and lost the World Series. Teams who lose their first series don’t get a line.</p>
+    <p><strong>Names:</strong> Toggles off top player name labels for better line legibility; mouseovers still work.</p>
+  </details>
   <div class="controls">
     <div class="control-group">
       <label for="position">Position</label>
@@ -373,25 +389,6 @@
     </div>
     <div class="era-info" id="era-info"></div>
   </div>
-
-  <details class="how-to">
-    <summary>How to read this</summary>
-    <p>
-      <strong>What is this?</strong> An interactive visualization of cumulative 
-      <a href="https://www.baseball-reference.com/about/war_explained.shtml" target="_blank">WAR (Wins Above Replacement)</a> 
-      for each of MLB's 30 franchises. Each chart shows the top 5 players by total WAR accumulated 
-      <em>with that specific franchise</em>. While this visualization has minimal pure "analytical" value, I find that it provides an interesting slice of the "story" of which teams have collected powerhouse careers, and there are some interesting tidbits in looking at the outliers.    </p>
-    <p>
-      <strong>How to read it:</strong> Steeper lines = faster WAR accumulation (peak years). 
-      Flat lines = missed time or replacement-level play. The higher a line ends, the more value 
-      that player provided to that franchise over their tenure. The teams you'd expect have lots of steep tall lines. Obviously the newer franchises have a certain disadvantage, so you can filter by starting year for fairer comparisons.
-    </p>
-    <p>
-      <strong>Historical mapping:</strong> All historical team names are mapped to current franchises 
-      (e.g., Montreal Expos → Washington Nationals, Brooklyn Dodgers → LA Dodgers). 
-      Filter by expansion era to compare franchises on equal footing.
-    </p>
-  </details>
 
   <footer>
     Data: <a href="https://www.baseball-reference.com/data/" target="_blank">Baseball Reference WAR</a> ·
