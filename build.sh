@@ -16,6 +16,13 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
+# The last line this script prints, on every way out (the end, a step that failed under set -e, an
+# argument it refused, an interrupt): BUILD_EXIT=<status>. The QA's criterion A1 reads that line,
+# so the output caught with `> build.log 2>&1` is the build log, with nothing to add by hand.
+trap 'echo "BUILD_EXIT=$?"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 RSCRIPT=${RSCRIPT:-$([ -x /opt/homebrew/bin/Rscript ] && echo /opt/homebrew/bin/Rscript || command -v Rscript)}
 DEPLOY=0; REFRESH=1; FROM_STAGE=0; SOURCES="br fg"
 for a in "$@"; do
