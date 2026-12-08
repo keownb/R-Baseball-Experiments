@@ -120,6 +120,40 @@
       cursor: pointer;
     }
     .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+    /* Find a player: the box in the controls row and its list of matches */
+    .search-box { position: relative; }
+    #player-search {
+      font: inherit;
+      font-size: 14px;
+      width: 190px;
+      padding: 5px 8px;
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      background: var(--surface);
+      color: var(--ink);
+    }
+    #player-search:hover, #player-search:focus { border-color: var(--accent); outline: none; }
+    .player-results {
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 0;
+      z-index: 40;
+      min-width: 100%;
+      margin: 0;
+      padding: 2px 0;
+      list-style: none;
+      white-space: nowrap;
+      font-size: 14px;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-left: 3px solid var(--accent);
+      box-shadow: 0 2px 8px rgba(28, 28, 30, 0.12);
+    }
+    .player-results[hidden] { display: none; }
+    .player-results li { padding: 5px 10px; cursor: pointer; }
+    .player-results li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+    .player-results .opt-meta { color: var(--muted); font-size: 13px; }
+    .player-results li.none { color: var(--muted); cursor: default; }
 
     .plot-header {                  /* a slim line over the chart: the hint only (the chart carries its own title) */
       display: flex;
@@ -289,6 +323,15 @@
         <option value="br">Baseball-Reference (bWAR)</option>
         <option value="fg">FanGraphs (fWAR)</option>
       </select>
+    </div>
+
+    <div class="control-group">
+      <label for="player-search">Player</label>
+      <div class="search-box">
+        <input type="text" id="player-search" placeholder="Find a player…" autocomplete="off" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="player-results">
+        <ul class="player-results" id="player-results" role="listbox" aria-label="Players of this chart" hidden></ul>
+      </div>
     </div>
 
     <div class="control-group">
@@ -640,6 +683,7 @@
     function updatePlot() {
       const position = positionSelect.value;
       const era = eraSelect.value;
+      const sameView = `${position}_${era}` === shownView, firstChart = shownView === null;
       const war = warSelect.value;
       const showAwards = awardsCheck.checked;
       const showPostseason = postseasonCheck.checked;
@@ -664,6 +708,7 @@
       if (showAwards) params.set('awards', '1');
       if (showPostseason) params.set('postseason', '1');
       if (!labelsCheck.checked) params.set('labels', '0');
+      playerParamInto(params, sameView, firstChart);
       const qs = params.toString();
       history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
 
@@ -872,7 +917,7 @@
       playerTip.style.display = 'none'; playerTip.replaceChildren();
       playerHover.svg = svg; playerHover.active = null; playerHover.overTip = false; playerHover.tipKey = null;
       PLAYERS = []; DUPS = [];
-      if (!svg) { renderLegendPin(); return; }       // no chart in the page (or a picture of one): no pinned legend
+      if (!svg) { renderLegendPin(); searchChartLoaded(); return; }       // no chart in the page (or a picture of one): no pinned legend
       const ent = readEntities(svg);
       PLAYERS = ent.players; DUPS = ent.dups;
       PLAYER_SITE = ent.src === 'fg' ? 'FanGraphs' : 'Baseball-Reference';
@@ -912,6 +957,7 @@
         a.appendChild(t);
       }
       updateHitWidth();
+      searchChartLoaded();
     }
 
     // What is under the pointer: a name if one is on top, else the nearest line whose hit
@@ -935,13 +981,16 @@
       return { es: [+best.dataset.e], key: 'e' + best.dataset.e, panel: best._src.parentNode };
     }
 
-    // The pointed-at player's lines in that panel, drawn again 2 px wider and darker on top
+    // The pointed-at player's lines, and every line of the player held by the search box
+    // (lock), drawn again 2 px wider and darker on top, each in its own panel
     function highlight(sel) {
       const svg = playerHover.svg; if (!svg) return;
       for (const g of svg.querySelectorAll('g.hl-layer')) g.replaceChildren();
-      if (!sel || !sel.panel || !sel.panel._hl) return;
-      const q = sel.es.map(e => `polyline[data-e="${e}"]:not(.hit), line[data-e="${e}"]:not(.hit)`).join(', ');
-      for (const el of sel.panel.querySelectorAll(q)) {
+      const es = [...new Set([...(lock ? lock.es : []), ...(sel && sel.panel && sel.panel._hl ? sel.es : [])])];
+      if (!es.length) return;
+      const q = es.map(e => `polyline[data-e="${e}"]:not(.hit), line[data-e="${e}"]:not(.hit)`).join(', ');
+      for (const el of svg.querySelectorAll(q)) {
+        const layer = el.parentNode._hl; if (!layer) continue;
         const c = el.cloneNode(false);
         const st = el.style;
         const w = parseFloat(st.strokeWidth) || 1;
@@ -949,7 +998,7 @@
         c.removeAttribute('data-e'); c.removeAttribute('data-d');
         c.setAttribute('style', `stroke-width: ${Math.max(w + 2, 2.6)}; stroke: ${grey ? '#3a3a3a' : darker(rgbToHex(st.stroke), 0.72)}; stroke-linecap: round;` +
           (st.strokeDasharray && st.strokeDasharray !== 'none' ? ` stroke-dasharray: ${st.strokeDasharray};` : ''));
-        sel.panel._hl.appendChild(c);
+        layer.appendChild(c);
       }
     }
 
@@ -994,6 +1043,7 @@
       clearTimeout(playerHover.hideTimer);
       playerHover.hideTimer = setTimeout(() => {
         if (playerHover.overTip || playerHover.active) return;
+        if (lock) { showLockTip(); return; }          // back to the held player's tooltip
         playerTip.style.display = 'none';
       }, 350);
     }
@@ -1031,12 +1081,250 @@
       if (sel) {
         if (sel.es.length === 1 && PLAYERS[sel.es[0]].url) window.open(PLAYERS[sel.es[0]].url, '_blank', 'noopener');
         e.stopPropagation();
+      } else if (lock) {                              // an empty spot: the held player is let go (and nothing else happens)
+        releaseLock();
+        e.stopPropagation();
       }
     }, true);
     panzoomContainer.addEventListener('panzoomchange', updateHitWidth);
     window.addEventListener('resize', updateHitWidth);
 
     // Initialize
+    // --- Find a player ---
+    // The box in the controls row lists players of the chart on show, from the chart's own
+    // table (PLAYERS), matching any part of the name whatever the case and the accents.
+    // Choosing one brings his line into view (the page is scrolled and the chart panned; the
+    // zoom is kept if the line fits, else the chart is zoomed out to fit his panel), keeps
+    // every line he has in the chart highlighted (highlight() draws the held player's lines
+    // with whatever is pointed at) and shows his tooltip at the end of his line. Escape, a
+    // click on an empty spot of the chart, or another choice lets him go. The address carries
+    // player=<his id in the chart's table> (and panel=<panel> when the place gone to is not
+    // his panel with most WAR), so that Copy link gives the same view.
+    const SEARCH_PER_PANEL = true;           // a player is listed once for each club he has a panel line with
+    const searchInput = document.getElementById('player-search');
+    const searchList = document.getElementById('player-results');
+    const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const playerKey = p => p.id || 'name:' + p.name;
+    let searchEntries = [], searchShown = [], searchActive = -1;
+    let rowLines = new Map();            // a row of the table -> its lines in the chart
+    let lock = null;                     // the held player: { pk, name, row, es, key, panelParam }
+    let lockKeep = false;                // the chart on its way is a variant of the one on show: hold the same player
+    let wantPlayer = urlParams.get('player'), wantPanel = urlParams.get('panel');
+    const afterFrames = (n, fn) => n <= 0 ? fn() : requestAnimationFrame(() => afterFrames(n - 1, fn));
+
+    // called with every chart placed in the page (initPlayers)
+    function searchChartLoaded() {
+      const svg = playerHover.svg;
+      const fromLink = wantPlayer, kept = !fromLink && lockKeep && lock ? lock : null, panel = fromLink ? wantPanel : kept && kept.panelParam;
+      wantPlayer = wantPanel = null;
+      lock = null; searchEntries = []; rowLines = new Map();
+      closeSearch();
+      searchInput.disabled = !svg;
+      if (!svg) { searchInput.value = ''; syncPlayerParam(); return; }
+      for (const el of svg.querySelectorAll('polyline[data-e]:not(.hit), line[data-e]:not(.hit)')) {
+        const row = +el.dataset.e;
+        if (!rowLines.has(row)) rowLines.set(row, []);
+        rowLines.get(row).push(el);
+      }
+      const groups = new Map();
+      PLAYERS.forEach((p, row) => {
+        if (!rowLines.has(row)) return;
+        const k = playerKey(p) + (SEARCH_PER_PANEL ? '|' + p.panel : '');
+        const g = groups.get(k);
+        if (!g) groups.set(k, { pk: playerKey(p), row, folded: fold(p.name) });
+        else if (p.war > PLAYERS[g.row].war) g.row = row;
+      });
+      searchEntries = [...groups.values()];
+      // the player a link names, or the one held on the chart this one replaces (the same club
+      // in another scale, width or WAR source: by id, or by name where the other source has other ids)
+      let pk = fromLink || (kept && kept.pk);
+      if (kept && !PLAYERS.some((p, row) => playerKey(p) === pk && rowLines.has(row))) {
+        const same = PLAYERS.find((p, row) => p.name === kept.name && rowLines.has(row));
+        pk = same ? playerKey(same) : null;
+      }
+      if (!pk || !lockPlayer(pk, panel, false)) { searchInput.value = ''; syncPlayerParam(); return; }
+      // a link's player is gone to once the new chart's own start (resetZoom) has been drawn
+      if (fromLink) afterFrames(3, () => { if (lock && lock.pk === pk) goToRow(lock.row, showLockTip); });
+    }
+
+    function renderSearch() {
+      const q = fold(searchInput.value.trim());
+      searchShown = [];
+      if (q) {
+        const toks = q.split(/\s+/);
+        const rank = e => e.folded.startsWith(q) ? 0 : e.folded.split(/[\s-]+/).some(w => w.startsWith(toks[0])) ? 1 : 2;
+        searchShown = searchEntries.filter(e => toks.every(t => e.folded.includes(t)))
+          .map(e => [rank(e), e]).sort((a, b) => a[0] - b[0] || PLAYERS[b[1].row].war - PLAYERS[a[1].row].war)
+          .slice(0, 8).map(x => x[1]);
+      }
+      searchList.replaceChildren(...searchShown.map((e, i) => {
+        const p = PLAYERS[e.row], li = document.createElement('li');
+        li.id = 'player-opt-' + i; li.setAttribute('role', 'option'); li.dataset.i = i;
+        const name = document.createElement('span'); name.className = 'opt-name'; name.textContent = p.name;
+        const meta = document.createElement('span'); meta.className = 'opt-meta'; meta.textContent = ` · ${PANEL_LABEL(p.panel)} · ${p.years}`;
+        li.append(name, meta);
+        return li;
+      }));
+      if (q && !searchShown.length) {
+        const li = document.createElement('li');
+        li.className = 'none'; li.setAttribute('role', 'option'); li.setAttribute('aria-disabled', 'true');
+        li.textContent = 'No player of this chart by that name';
+        searchList.append(li);
+      }
+      searchList.hidden = !q;
+      searchInput.setAttribute('aria-expanded', q ? 'true' : 'false');
+      setSearchActive(searchShown.length ? 0 : -1);
+    }
+    function setSearchActive(i) {
+      searchActive = i;
+      [...searchList.children].forEach((li, j) => li.setAttribute('aria-selected', j === i && !li.classList.contains('none') ? 'true' : 'false'));
+      if (i >= 0) searchInput.setAttribute('aria-activedescendant', 'player-opt-' + i); else searchInput.removeAttribute('aria-activedescendant');
+    }
+    function closeSearch() {
+      searchList.hidden = true; searchList.replaceChildren(); searchShown = []; searchActive = -1;
+      searchInput.setAttribute('aria-expanded', 'false'); searchInput.removeAttribute('aria-activedescendant');
+    }
+    function chooseSearch(i) {
+      const e = searchShown[i]; if (!e) return;
+      const p = PLAYERS[e.row];
+      closeSearch();
+      lockPlayer(e.pk, p.panel, true);
+    }
+    searchInput.addEventListener('input', renderSearch);
+    searchInput.addEventListener('blur', closeSearch);
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (searchList.hidden) { renderSearch(); return; }
+        const n = searchShown.length; if (!n) return;
+        setSearchActive((searchActive + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
+      } else if (e.key === 'Enter') {
+        if (!searchList.hidden && searchActive >= 0) { e.preventDefault(); chooseSearch(searchActive); }
+      }
+    });
+    searchList.addEventListener('mousedown', (e) => e.preventDefault());      // the box keeps the focus through a click on the list
+    searchList.addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li) chooseSearch(+li.dataset.i); });
+    // Escape: first the list, then the held player
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      if (!searchList.hidden) closeSearch(); else if (lock) releaseLock();
+    });
+
+    // Hold a player: every row of the table that is his (the same id) and has lines. The place
+    // gone to is his row in the panel asked for, else the row with most WAR.
+    function lockPlayer(pk, panel, go) {
+      const rows = [];
+      PLAYERS.forEach((p, row) => { if (playerKey(p) === pk && rowLines.has(row)) rows.push(row); });
+      if (!rows.length) return false;
+      const best = a => a.reduce((m, r) => PLAYERS[r].war > PLAYERS[m].war ? r : m, a[0]);
+      const inPanel = rows.filter(r => PLAYERS[r].panel === panel);
+      const row = best(inPanel.length ? inPanel : rows);
+      lock = { pk, name: PLAYERS[row].name, row, es: rows, key: 'lock' + row, panelParam: row !== best(rows) ? PLAYERS[row].panel : null };
+      searchInput.value = lock.name;
+      highlight(playerHover.active);
+      syncPlayerParam();
+      if (go) goToRow(row, showLockTip); else afterFrames(2, showLockTip);
+      return true;
+    }
+    function releaseLock() {
+      if (!lock) return;
+      lock = null;
+      searchInput.value = '';
+      highlight(playerHover.active);
+      if (!playerHover.active && !playerHover.overTip) playerTip.style.display = 'none';
+      syncPlayerParam();
+    }
+    // the address follows the held player; the other parameters stay as they are
+    function syncPlayerParam() {
+      const params = new URLSearchParams(window.location.search);
+      params.delete('player'); params.delete('panel');
+      addPlayerParam(params, lock && lock.pk, lock && lock.panelParam);
+      const qs = params.toString();
+      history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
+    }
+    function addPlayerParam(params, pk, panel) {
+      if (pk) { params.set('player', pk); if (panel) params.set('panel', panel); }
+    }
+    // for updatePlot(), which writes the address anew: the player a link named while his chart
+    // is still on its way; the held player while the chart stays the same club's (sameChart)
+    function playerParamInto(params, sameChart, firstChart) {
+      lockKeep = sameChart;
+      if (!sameChart && !firstChart) wantPlayer = wantPanel = null;   // another chart was chosen before the link's had come
+      if (wantPlayer) addPlayerParam(params, wantPlayer, wantPanel);
+      else if (sameChart && lock) addPlayerParam(params, lock.pk, lock.panelParam);
+    }
+
+    // chart points -> window pixels, of the chart as it is drawn now
+    function clientBox(b) {
+      const svg = playerHover.svg, r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal, k = r.width / vb.width;
+      return { left: r.left + (b.x - vb.x) * k, top: r.top + (b.y - vb.y) * k, width: b.w * k, height: b.h * k };
+    }
+    function rowBox(row) {
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const el of rowLines.get(row)) for (const [x, y] of parsePts(el)) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+      return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    // a panel's plot area: the rectangle its group is clipped to
+    function panelBox(group) {
+      const m = /#([^"')]+)/.exec(group.getAttribute('clip-path') || '');
+      const clip = m && document.getElementById(m[1]), r = clip && clip.querySelector('rect');
+      if (!r) return null;
+      return { x: +r.getAttribute('x'), y: +r.getAttribute('y'), w: +r.getAttribute('width'), h: +r.getAttribute('height') };
+    }
+    // the height the pinned legend takes over the frame when it is shown
+    function pinBarHeight() { return legendPin.offsetHeight; }
+    // the part of the frame that is seen: inside the window, under the pinned bar. A frame of
+    // which little is in the window is scrolled to the window's top first.
+    function seenFrame() {
+      let f = imageWrapper.getBoundingClientRect();
+      if (Math.min(f.bottom, window.innerHeight) - Math.max(f.top, 0) < Math.min(f.height, 320)) {
+        window.scrollTo({ top: window.scrollY + f.top, behavior: 'instant' });
+        f = imageWrapper.getBoundingClientRect();
+      }
+      const top = Math.max(f.top, 0) + pinBarHeight() + 4, bottom = Math.min(f.bottom, window.innerHeight);
+      return { left: f.left, top, width: f.width, height: bottom - top };
+    }
+    function goToRow(row, done) {
+      const seen = seenFrame();
+      let box = clientBox(rowBox(row));
+      const pb = panelBox(rowLines.get(row)[0].parentNode);
+      const pan = () => {
+        box = clientBox(rowBox(row));
+        const inSight = box.left >= seen.left + 8 && box.left + box.width <= seen.left + seen.width - 8 &&
+                        box.top >= seen.top + 8 && box.top + box.height <= seen.top + seen.height - 8;
+        if (!inSight) {
+          const s = panzoom.getScale(), p = panzoom.getPan();
+          panzoom.pan(p.x + (seen.left + seen.width / 2 - box.left - box.width / 2) / s,
+                      p.y + (seen.top + seen.height / 2 - box.top - box.height / 2) / s, { animate: false });
+        }
+        // where the chart cannot be panned that far (its foot stands at the frame's foot, and
+        // the frame reaches below the window), the page is scrolled for the rest
+        afterFrames(2, () => {
+          const b = clientBox(rowBox(row)), top = pinBarHeight() + 8;
+          if (b.top + b.height > window.innerHeight - 8 || b.top < top) {
+            window.scrollBy({ top: b.top + b.height / 2 - (top + window.innerHeight) / 2, behavior: 'instant' });
+          }
+          done();
+        });
+      };
+      // the line does not fit in what is seen at this zoom: zoom out until his panel fits
+      if ((box.width > seen.width - 24 || box.height > seen.height - 24) && pb && typeof panzoom.zoom === 'function') {
+        const pc = clientBox(pb);
+        panzoom.zoom(panzoom.getScale() * Math.min(1, (seen.width - 24) / pc.width, (seen.height - 24) / pc.height), { animate: false });
+        afterFrames(2, pan);
+      } else pan();
+    }
+    // the held player's tooltip, at the end of his line (not while something else is pointed at)
+    function showLockTip() {
+      if (!lock || playerHover.active || playerHover.overTip) return;
+      let end = null;
+      for (const el of rowLines.get(lock.row)) for (const pt of parsePts(el)) if (!end || pt[0] > end[0]) end = pt;
+      const at = clientBox({ x: end[0], y: end[1], w: 0, h: 0 }), f = imageWrapper.getBoundingClientRect();
+      if (at.left < f.left || at.left > f.right || at.top < f.top || at.top > f.bottom) { playerTip.style.display = 'none'; return; }
+      showTip({ es: [lock.row], key: lock.key }, at.left, at.top);
+    }
+    panzoomContainer.addEventListener('panzoomchange', () => { if (lock) afterFrames(1, showLockTip); });
+
     updatePlot();
   </script>
 </body>
