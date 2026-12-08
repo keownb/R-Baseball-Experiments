@@ -112,6 +112,10 @@
     .checkbox-group input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
     .checkbox-group label { font-size: 14px; color: var(--ink); cursor: pointer; }
     .controls .spacer { flex: 1 1 auto; }
+    /* the four switches stay together: where the row is too short for all of them they go to
+       the next line as one group, not two and two */
+    .controls .switches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+    .controls #reset-zoom { margin-left: auto; }       /* the two buttons keep to the right when they stand on a line of their own */
     .reset-btn {
       font: inherit;
       font-size: 13px;
@@ -123,7 +127,7 @@
       cursor: pointer;
     }
     .reset-btn:hover { border-color: var(--accent); color: var(--accent); }
-    /* Find a player: the box in the controls row and its list of matches */
+    /* Find a player: the box (in the bar over the chart, beside the position pills) and its list of matches */
     .search-box { position: relative; }
     #player-search {
       font: inherit;
@@ -159,22 +163,29 @@
     .player-results li.none { color: var(--muted); cursor: default; }
     /* previous / next team beside the Team menu */
     .step-btn { padding: 5px 9px; }
-    /* Position pills: a slim bar in the line over the frame (beside the hint); it sticks to the
-       top of the window with the pinned legend and moves under it when that is shown */
-    .pos-pills {
+    /* The chart bar: Find a player and the position pills, in the line over the frame (beside
+       the hint). It sticks to the top of the window with the pinned legend and moves under it
+       when that is shown, so both stay in reach while the chart is read */
+    .chart-bar {
       position: sticky;
       top: 0;
       z-index: 7;
       display: flex;
-      gap: 4px;
+      align-items: center;
+      gap: 4px 12px;
       width: fit-content;
+      max-width: 100%;
       box-sizing: border-box;
-      height: 28px;
+      min-height: 28px;
       margin: -31px 0 3px;
-      padding: 2px 4px;
+      padding: 2px 4px 2px 8px;
       background: var(--surface);
       border: 1px solid var(--rule);
     }
+    .chart-bar:has(.player-results:not([hidden])) { z-index: 41; }   /* while the list of matches is open it lies over the tooltip, as it did in the controls row */
+    .chart-bar #player-search { font-size: 13px; width: 180px; padding: 1px 7px; height: 22px; box-sizing: border-box; }
+    /* Position pills: one per panel of the chart, in the chart bar */
+    .pos-pills { display: flex; gap: 4px; height: 22px; }
     .pos-pills[hidden] { display: none; }
     .pill {
       font: inherit;
@@ -190,7 +201,7 @@
     }
     .pill:hover { border-color: var(--accent); color: var(--accent); }
     .pill[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-    @media (max-width: 900px) { .pos-pills { margin-top: 0; } }
+    @media (max-width: 960px) { .chart-bar { margin-top: 0; flex-wrap: wrap; } }       /* no room beside the hint: a line of its own */
 
     .plot-header {                  /* a slim line over the chart: the hint only (the chart carries its own title) */
       display: flex;
@@ -417,15 +428,7 @@
       </select>
     </div>
 
-    <div class="control-group">
-      <label for="player-search">Player</label>
-      <div class="search-box">
-        <input type="text" id="player-search" placeholder="Find a player…" autocomplete="off" spellcheck="false"
-               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="player-results">
-        <ul class="player-results" id="player-results" role="listbox" aria-label="Players of this chart" hidden></ul>
-      </div>
-    </div>
-
+    <div class="switches">
     <div class="control-group">
       <div class="checkbox-group">
         <input type="checkbox" id="awards">
@@ -453,6 +456,7 @@
         <label for="labels" title="The top players' name labels. Switch them off to see every line and marker with nothing over it.">Top-Player Names</label>
       </div>
     </div>
+    </div>
 
     <span class="spacer"></span>
     <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
@@ -463,7 +467,17 @@
     <div class="plot-header">
       <div class="zoom-hint">Scroll to pan · ⌘/Ctrl+scroll to zoom · Drag to pan</div>
     </div>
-    <nav class="pos-pills" id="pos-pills" aria-label="Jump to a position" hidden></nav>
+    <div class="chart-bar" id="chart-bar">
+      <div class="control-group">
+        <label for="player-search">Player</label>
+        <div class="search-box">
+          <input type="text" id="player-search" placeholder="Find a player…" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="player-results">
+          <ul class="player-results" id="player-results" role="listbox" aria-label="Players of this chart" hidden></ul>
+        </div>
+      </div>
+      <nav class="pos-pills" id="pos-pills" aria-label="Jump to a position" hidden></nav>
+    </div>
     <div class="legend-pin" id="legend-pin" hidden></div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
@@ -745,13 +759,13 @@
         show = seen < (bottom - top) / 2;            // less than half of the chart's own row is in sight
       }
       legendPin.classList.toggle('is-shown', show);
-      // the position pills stick to the top of the window too: where the strip is shown over
-      // them, they move down to stand under it
-      const pills = document.getElementById('pos-pills');
-      pills.style.transform = '';
-      if (show && !pills.hidden) {
-        const pb = pills.getBoundingClientRect(), lb = legendPin.getBoundingClientRect();
-        if (pb.bottom > lb.top + 0.5 && pb.top < lb.bottom) pills.style.transform = `translateY(${lb.bottom - pb.top}px)`;
+      // the chart bar (Find a player, the position pills) sticks to the top of the window too:
+      // where the strip is shown over it, it moves down to stand under it
+      const bar = document.getElementById('chart-bar');
+      bar.style.transform = '';
+      if (show) {
+        const pb = bar.getBoundingClientRect(), lb = legendPin.getBoundingClientRect();
+        if (pb.bottom > lb.top + 0.5 && pb.top < lb.bottom) bar.style.transform = `translateY(${lb.bottom - pb.top}px)`;
       }
       legendPin.setAttribute('aria-hidden', show ? 'false' : 'true');
     }
@@ -1268,9 +1282,9 @@
     }
     // the height the pinned bar takes over the frame when all of it is shown
     function pinBarHeight() {
-      // (the pills stand over the frame only once the frame's top has reached the window's)
-      const pills = document.getElementById('pos-pills');
-      return legendPin.offsetHeight + (!pills.hidden && imageWrapper.getBoundingClientRect().top < pills.offsetHeight ? pills.offsetHeight : 0);
+      // (the chart bar stands over the frame only once the frame's top has reached the window's)
+      const bar = document.getElementById('chart-bar');
+      return legendPin.offsetHeight + (imageWrapper.getBoundingClientRect().top < bar.offsetHeight ? bar.offsetHeight : 0);
     }
     // the part of the frame that is seen: inside the window, under the pinned bar. A frame of
     // which little is in the window is scrolled to the window's top first.
@@ -1325,14 +1339,14 @@
     panzoomContainer.addEventListener('panzoomchange', () => { if (lock) afterFrames(1, showLockTip); });
 
     // --- Position pills ---
-    // One pill per panel of the chart on show, in the chart's order, in a slim bar over the
-    // frame that sticks to the top of the window (under the pinned legend when that is shown:
-    // updateLegendPin). A click pans the chart so that the panel's title is just under the
+    // One pill per panel of the chart on show, in the chart's order, in the chart bar over the
+    // frame, beside Find a player; the bar sticks to the top of the window (under the pinned
+    // legend when that is shown: updateLegendPin). A click pans the chart so that the panel's title is just under the
     // bar; the pill of the panel at the top of what is seen is marked. Near the chart's foot
     // the chart cannot be panned far enough for the last panels to reach the top: there the
     // pill clicked stays marked until the chart or the page is moved again (pillAt: where
     // the chart and the page stood once the click's own move was done).
-    const pillsEl = document.getElementById('pos-pills');
+    const pillsEl = document.getElementById('pos-pills'), chartBar = document.getElementById('chart-bar');
     const PANEL_HEAD = 24;                 // chart points from a panel's plot area up to the top of its title
     let pillPanels = [], pillPick = null, pillAt = null, pillFrame = 0;
     const viewKey = () => { const p = panzoom.getPan(); return `${Math.round(p.x)}|${Math.round(p.y)}|${panzoom.getScale().toFixed(3)}|${Math.round(window.scrollY)}`; };
@@ -1368,7 +1382,7 @@
       afterFrames(2, () => {
         const head = clientBox(panel.head), foot = clientBox(panel.box);
         const below = foot.top + foot.height + 8 - window.innerHeight;
-        const room = head.top - (legendPin.offsetHeight + pillsEl.offsetHeight + 4);
+        const room = head.top - (legendPin.offsetHeight + chartBar.offsetHeight + 4);
         if (below > 0 && room > 0) window.scrollBy({ top: Math.min(below, room), behavior: 'instant' });
         pillAt = viewKey();
         markPillSoon();
