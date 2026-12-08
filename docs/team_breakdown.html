@@ -74,6 +74,9 @@
       border-top: 1px solid var(--rule);
       color: var(--muted);
       font-size: 13px;
+      /* with the About fold gone from under the chart: room enough under the frame (85vh) for the
+         page to scroll until the frame's top reaches the top of the window */
+      min-height: calc(15vh - 20px);
     }
 
     /* ---- chart pages ---- */
@@ -176,9 +179,8 @@
     .era-info { font-size: 13px; color: var(--muted); padding: 8px 0 0; max-width: var(--measure); }
 
     details.how-to {
-      margin-top: 20px;
-      border-top: 1px solid var(--rule);
-      padding-top: 12px;
+      padding: 2px 0 10px;
+      max-width: var(--measure);
     }
     details.how-to summary {
       cursor: pointer;
@@ -187,7 +189,7 @@
       color: var(--accent);
     }
     details.how-to p { margin-top: 12px; font-size: 15px; line-height: 1.6; }
-    .intro-plain { padding: 12px 0 4px; font-size: 15px; line-height: 1.6; }
+    .intro-plain { padding: 12px 0 4px; font-size: 15px; line-height: 1.6; max-width: var(--measure); }
 
     /* ---- text pages (index, about) ---- */
     .page-text { max-width: 1600px; margin: 0 auto; padding: 0 32px; }
@@ -250,6 +252,26 @@
     <h1><a href="./">MLB Franchise WAR</a> <span class="page-name">· Team Breakdown</span></h1>
     <nav><a href="./">Home</a><a href="about">About</a><a href="changelog">Changelog</a><a href="war_explorer" id="nav-explorer">← Grid Explorer</a></nav>
   </header>
+  <p class="intro-plain" id="view-intro">
+    This graph shows the players who accumulated the most WAR on one specific team, over time,
+    broken out by position. It’s useful for exploring what players defined a position within each
+    franchise, what positions a franchise has historically been weak in, and how “career” players
+    line up with playoff runs.
+  </p>
+  <details class="how-to" id="about-view">
+    <summary>About this view</summary>
+    <p><strong>Top 5:</strong> The top 5 players for a position by cumulative WAR with that team.</p>
+    <p><strong>Best in Gap Years:</strong> The best player at a position in years where there wasn’t a Top 5 player. Only players with two consecutive seasons qualify, because we’re trying to identify franchise players vs one-season rentals.</p>
+    <p><strong>Other players:</strong> Other players with two consecutive seasons on the team, or one season with 2+ WAR.</p>
+    <p>Mouse over any line to see more information: player's name, active years, and cumulative WAR—or click any line or name to open their Baseball-Reference / FanGraphs page.</p>
+    <p><strong>Scale:</strong> Linear vs Log. Linear is recommended, but Log can be useful for comparing players at positions that rack up less WAR (especially relief pitching), and on teams with a hero outlier who stretches the Y axis.</p>
+    <p><strong>Line Width:</strong> Constant vs Z-Score. Z-Score shows how many standard deviations the player’s WAR was for that season compared to a 3-year rolling average for the position. The thickest lines are truly historic seasons.</p>
+    <p><strong>WAR Source:</strong> FanGraphs vs Baseball-Reference. The biggest difference is that fWAR measures pitching only based on outcomes a pitcher directly controls, and includes catcher framing. There are smaller differences in how they measure offense and defense. If you don’t already have an opinion, either is fine.</p>
+    <p><strong>Awards:</strong> Toggles whether MVP, Cy Young, and All-Star awards are shown.</p>
+    <p><strong>Postseason:</strong> Toggles whether postseason outcomes are shown; these lines represent the farthest a team got, so an LCS line indicates a team won the LCS for their league and lost the World Series. Teams who lose their first series don’t get a line.</p>
+    <p><strong>Gap-Year Names:</strong> Toggles off gap-year name labels for better line legibility; mouseovers still work.</p>
+    <p><strong>Top-Player Names:</strong> Toggles off top player name labels for better line legibility; mouseovers still work.</p>
+  </details>
   <div class="controls">
     <div class="control-group">
       <label for="team">Team</label>
@@ -367,18 +389,6 @@
       </div>
     </div>
   </div>
-
-  <details class="how-to">
-    <summary>About this view</summary>
-    <p>
-      A per-team breakdown of cumulative WAR, split into 9 facets — one for each fielding position
-      (C, 1B, 2B, SS, 3B, OF, SP, RP, DH). See how a single franchise has built value at each
-      position across its history. Toggle between linear and log scales, z-score line widths, and
-      overlay award markers or postseason indicators. The names over the thinner lines (the best
-      player of a stretch when none of the top five was playing) can be switched off, and so can
-      the top players' name labels, to see the lines and markers with nothing over them.
-    </p>
-  </details>
 
   <footer>
     Data: <a href="https://www.baseball-reference.com/data/" target="_blank">Baseball Reference WAR</a> ·
