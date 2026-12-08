@@ -472,14 +472,6 @@
     }, { passive: true });
     resetBtn.addEventListener('click', resetZoom);
 
-    // Dismiss the "drag to see more" indicator on first pan or zoom
-    const panIndicator = document.getElementById('pan-indicator');
-    function dismissIndicator() {
-      if (panIndicator) panIndicator.style.opacity = '0';
-      panzoomContainer.removeEventListener('panzoomchange', dismissIndicator);
-    }
-    panzoomContainer.addEventListener('panzoomchange', dismissIndicator, { once: true });
-
     function resetZoom() {
       panzoom.reset({ animate: false });
       // With contain: 'outside' the start scale can be above 1 (a phone's frame is taller than
@@ -515,10 +507,17 @@
     // groups: switching one neither loads another file nor resets the zoom.
     let currentUrl = null;
     let loadSeq = 0;
-    async function loadPlot(url) {
+    // keepView: the chart asked for is another variant of the one on show (the same team in another scale, line width or WAR source),
+    // drawn on the same sheet with its panels in the same places, so the zoom and the place
+    // panned to are kept and the reader stays on the panel they were looking at. Anything
+    // else (another team, or no chart on show yet) starts from the whole chart again;
+    // viewReset remembers that such a start is still owed while its chart is on the way.
+    let viewReset = true;
+    async function loadPlot(url, keepView) {
       // every request outdates the ones before it, also a request for the chart already
       // shown: without that, going A -> B -> A quickly let B's late reply replace A
       const seq = ++loadSeq;
+      if (!keepView) viewReset = true;
       if (url === currentUrl) return;
       try {
         const res = await fetch(url);
@@ -530,6 +529,7 @@
         svg.removeAttribute('height');
         svg.setAttribute('role', 'img');
         svg.setAttribute('aria-label', 'Team breakdown chart');
+        const hadChart = !!plotHolder.querySelector('svg');
         plotHolder.replaceChildren(document.importNode(svg, true));
         currentUrl = url;
         setSwitchable(true);
@@ -539,7 +539,8 @@
         // allowed zoom from the chart's size as drawn at that moment, so the reset gets
         // a frame of its own, after any transform still waiting (frames wait while the
         // page sits in a background tab; resetting at once left such a tab zoomed in).
-        requestAnimationFrame(resetZoom);
+        if (viewReset || !hadChart) { viewReset = false; requestAnimationFrame(resetZoom); }
+        else legendPinSoon();                         // the view is kept: only the pinned legend looks again
       } catch (err) {
         if (seq !== loadSeq) return;
         currentUrl = null;
@@ -672,6 +673,7 @@
     window.addEventListener('resize', legendPinSoon);
     panzoomContainer.addEventListener('panzoomchange', legendPinSoon);
 
+    let shownTeam = null;                       // the team of the chart last asked for
     function updatePlot() {
       const team = teamSelect.value;
       const scale = scaleSelect.value;
@@ -683,7 +685,8 @@
 
       // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612071808`);
+      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612071808`, team === shownTeam);
+      shownTeam = team;
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-names', !showNames);
@@ -703,8 +706,17 @@
       const qs = params.toString();
       history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
 
-      // Keep the nav link to the grid explorer on the same WAR source
-      document.getElementById('nav-explorer').href = war === 'fg' ? 'war_explorer?war=fg' : 'war_explorer';
+      // The nav link to the grid explorer carries what the two pages share: the WAR source and
+      // the overlay checkboxes (as a click on a club in the grid does on the way here). The
+      // gap-year names have no switch there; the explorer hands the setting back on its own links.
+      const shared = new URLSearchParams();
+      if (war === 'fg') shared.set('war', 'fg');
+      if (showAwards) shared.set('awards', '1');
+      if (showPostseason) shared.set('postseason', '1');
+      if (!showNames) shared.set('names', '0');
+      if (!labelsCheck.checked) shared.set('labels', '0');
+      const sharedQs = shared.toString();
+      document.getElementById('nav-explorer').href = sharedQs ? `war_explorer?${sharedQs}` : 'war_explorer';
     }
 
     teamSelect.addEventListener('change', updatePlot);

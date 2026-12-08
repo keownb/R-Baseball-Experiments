@@ -427,14 +427,6 @@
     }, { passive: true });
     resetBtn.addEventListener('click', resetZoom);
 
-    // Dismiss the "drag to see more" indicator on first pan or zoom
-    const panIndicator = document.getElementById('pan-indicator');
-    function dismissIndicator() {
-      if (panIndicator) panIndicator.style.opacity = '0';
-      panzoomContainer.removeEventListener('panzoomchange', dismissIndicator);
-    }
-    panzoomContainer.addEventListener('panzoomchange', dismissIndicator, { once: true });
-
     function resetZoom() {
       panzoom.reset({ animate: false });
       // With contain: 'outside' the start scale can be above 1 (a phone's frame is taller than
@@ -461,6 +453,9 @@
     if (urlParams.has('awards')) awardsCheck.checked = urlParams.get('awards') === '1';
     if (urlParams.has('postseason')) postseasonCheck.checked = urlParams.get('postseason') === '1';
     if (urlParams.has('labels')) labelsCheck.checked = urlParams.get('labels') !== '0';
+    // The team page's gap-year names have no switch here. A visitor who came from there with
+    // them off gets the setting handed back on every link to the team page.
+    const gapNamesOff = urlParams.get('names') === '0';
 
     // The chart is one SVG with every overlay drawn in it as a group of its own
     // (award markers, postseason lines). It is fetched and placed in the page
@@ -468,10 +463,17 @@
     // groups: switching one neither loads another file nor resets the zoom.
     let currentUrl = null;
     let loadSeq = 0;
-    async function loadPlot(url) {
+    // keepView: the chart asked for is another variant of the one on show (the same position and era in the other WAR source),
+    // drawn on the same sheet with its panels in the same places, so the zoom and the place
+    // panned to are kept and the reader stays on the panel they were looking at. Anything
+    // else (another position or era, or no chart on show yet) starts from the whole chart again;
+    // viewReset remembers that such a start is still owed while its chart is on the way.
+    let viewReset = true;
+    async function loadPlot(url, keepView) {
       // every request outdates the ones before it, also a request for the chart already
       // shown: without that, going A -> B -> A quickly let B's late reply replace A
       const seq = ++loadSeq;
+      if (!keepView) viewReset = true;
       if (url === currentUrl) return;
       try {
         const res = await fetch(url);
@@ -483,6 +485,7 @@
         svg.removeAttribute('height');
         svg.setAttribute('role', 'img');
         svg.setAttribute('aria-label', 'Cumulative WAR by franchise');
+        const hadChart = !!plotHolder.querySelector('svg');
         plotHolder.replaceChildren(document.importNode(svg, true));
         currentUrl = url;
         setSwitchable(true);
@@ -492,7 +495,8 @@
         // allowed zoom from the chart's size as drawn at that moment, so the reset gets
         // a frame of its own, after any transform still waiting (frames wait while the
         // page sits in a background tab; resetting at once left such a tab zoomed in).
-        requestAnimationFrame(resetZoom);
+        if (viewReset || !hadChart) { viewReset = false; requestAnimationFrame(resetZoom); }
+        else legendPinSoon();                         // the view is kept: only the pinned legend looks again
       } catch (err) {
         if (seq !== loadSeq) return;
         currentUrl = null;
@@ -620,6 +624,19 @@
     window.addEventListener('resize', legendPinSoon);
     panzoomContainer.addEventListener('panzoomchange', legendPinSoon);
 
+    // What a link to the team page carries: the club if one was clicked, the WAR source and
+    // the overlay checkboxes, each only when it is not the team page's default.
+    function teamPageQuery(team) {
+      const params = new URLSearchParams();
+      if (team) params.set('team', team);
+      if (warSelect.value === 'fg') params.set('war', 'fg');
+      if (awardsCheck.checked) params.set('awards', '1');
+      if (postseasonCheck.checked) params.set('postseason', '1');
+      if (gapNamesOff) params.set('names', '0');
+      if (!labelsCheck.checked) params.set('labels', '0');
+      return params.toString();
+    }
+    let shownView = null;                       // position and era of the chart last asked for
     function updatePlot() {
       const position = positionSelect.value;
       const era = eraSelect.value;
@@ -629,7 +646,8 @@
 
       // One file per position and era: {pos}_{era}.svg
       const plotDir = war === 'fg' ? 'plots_fg' : 'plots';
-      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612071808`);
+      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612071808`, `${position}_${era}` === shownView);
+      shownView = `${position}_${era}`;
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-labels', !labelsCheck.checked);
@@ -649,8 +667,10 @@
       const qs = params.toString();
       history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
 
-      // Keep the nav link to the team breakdown on the same WAR source
-      document.getElementById('nav-breakdown').href = war === 'fg' ? 'team_breakdown?war=fg' : 'team_breakdown';
+      // The nav link to the team breakdown carries what the two pages share: the WAR source and
+      // the overlay checkboxes, as a click on a club does (teamPageQuery).
+      const sharedQs = teamPageQuery(null);
+      document.getElementById('nav-breakdown').href = sharedQs ? `team_breakdown?${sharedQs}` : 'team_breakdown';
     }
 
     positionSelect.addEventListener('change', updatePlot);
@@ -740,13 +760,7 @@
       if (dragged) return;
       const team = getGridTeam(e);
       if (!team) return;
-      const params = new URLSearchParams();
-      params.set('team', team);
-      if (warSelect.value === 'fg') params.set('war', 'fg');
-      if (awardsCheck.checked) params.set('awards', '1');
-      if (postseasonCheck.checked) params.set('postseason', '1');
-      if (!labelsCheck.checked) params.set('labels', '0');
-      window.location.href = `team_breakdown?${params.toString()}`;
+      window.location.href = `team_breakdown?${teamPageQuery(team)}`;
     });
 
     imageWrapper.addEventListener('mousemove', (e) => {
