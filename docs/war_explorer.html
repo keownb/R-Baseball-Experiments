@@ -324,7 +324,7 @@
     <div class="legend-pin" id="legend-pin" hidden></div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="plots/all_1901.svg?v=202612071530" alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="plots/all_1901.svg?v=202612071808" alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
       </div>
       <div class="team-tooltip" id="team-tooltip"></div>
     </div>
@@ -629,7 +629,7 @@
 
       // One file per position and era: {pos}_{era}.svg
       const plotDir = war === 'fg' ? 'plots_fg' : 'plots';
-      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612071530`);
+      loadPlot(`${plotDir}/${position}_${era}.svg?v=202612071808`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-labels', !labelsCheck.checked);

@@ -14,6 +14,27 @@ source("franchise_war_functions.R")
 
 GREY_ONE_SEASON_STAYS <- FALSE     # TRUE draws the single-season stays of players outside the top five too
 LONE_SEASON_MIN_WAR <- 2             # a player's only season with the club at a position is drawn (grey) from this much WAR
+# THE WIDTH SCALE OF THE Z-SCORE CHARTS: one for the whole site (since December 7, 2026).
+# A season's width says how far its WAR stood above the average of its position that
+# year, in standard deviations (z), and a season at a given z is as wide on every club's
+# chart, in both WAR sources and on both y scales. Until then the scale had no limits of
+# its own, so every chart stretched from its own lowest to its own highest season: the
+# widest season of a chart was 5 mm wide whether it stood at +3.3 or at +4 (20 of the 60
+# club-and-source charts had no season at +4).
+#   Z_WIDTH_LIMITS: the z drawn thinnest and the z drawn widest. A season below the
+#     average (34% of the 23,189 top-player seasons of December 2026) is drawn as an
+#     average one, and one above +4 (136 of them, 0.6%; the 99th percentile is +3.65) as
+#     +4. The cap is deliberate: the few seasons beyond it, up to +9.8, are mostly
+#     starters' seasons of a pitcher filed under relief with his club (Wilbur Wood 1971),
+#     and a scale that reached them would flatten every other season on the site.
+#   Z_WIDTH_RANGE: the widths, in mm, of those two ends (as they were before).
+# generate_team_position_plot() stops if a season would fall outside the limits (ggplot
+# drops such a segment without a word), and pipeline_checks.R checks that every z-score
+# team chart carries the same five width keys.
+Z_WIDTH_LIMITS <- c(0, 4)
+Z_WIDTH_RANGE <- c(0.3, 5)
+Z_WIDTH_BREAKS <- c(0, 1, 2, 3, 4)
+Z_WIDTH_LABELS <- c("Avg", "+1σ", "+2σ", "+3σ", "+4σ")
 # The three keys of the line legend, in its order (the first row of the legend)
 TOP_KEY <- "Top 5 (Team WAR)"
 GAP_KEY <- "Best in Gap Years (2+ yr)"
@@ -197,7 +218,7 @@ generate_team_position_plot <- function(
       left_join(pos_year_stats, by = c("position", "year_ID")) %>%
       mutate(
         war_zscore = (WAR - mean_WAR) / sd_WAR,
-        war_zscore_clamped = pmin(pmax(war_zscore, 0), 4)
+        war_zscore_clamped = pmin(pmax(war_zscore, Z_WIDTH_LIMITS[1]), Z_WIDTH_LIMITS[2])
       )
     
     # One segment per season of a top player, across that season's own year (see
@@ -212,6 +233,10 @@ generate_team_position_plot <- function(
       stop("no z-score for ", nrow(missing), " position-season(s) on the ", team_code, " breakdown, e.g. ",
            paste(head(paste(missing$position, missing$year_ID), 5), collapse = ", "))
     }
+    # the scale is the site's, with fixed limits: a width outside them would be dropped
+    # from the chart without a word
+    if (any(top_segments$width_z < Z_WIDTH_LIMITS[1] | top_segments$width_z > Z_WIDTH_LIMITS[2]))
+      stop("a season's width lies outside the site's width scale on the ", team_code, " breakdown")
     top_segments <- top_segments %>%
       mutate(position = factor(position, levels = positions_with_data))
   }
@@ -321,9 +346,11 @@ generate_team_position_plot <- function(
     ) +
     scale_linewidth_continuous(
       name = "Positional Dominance (σ)",        # was "(σ above mean)": see the legend note at guides() below
-      range = c(0.3, 5),
-      breaks = c(0, 1, 2, 3, 4),
-      labels = c("Avg", "+1σ", "+2σ", "+3σ", "+4σ")
+      # one scale for every chart of the site: see THE WIDTH SCALE OF THE Z-SCORE CHARTS
+      limits = Z_WIDTH_LIMITS,
+      range = Z_WIDTH_RANGE,
+      breaks = Z_WIDTH_BREAKS,
+      labels = Z_WIDTH_LABELS
     )
   } else {
     # A one-season stint (a one-year return, a season before or after military

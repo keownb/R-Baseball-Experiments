@@ -13,6 +13,8 @@
 
 if (!exists("franchise_map")) suppressPackageStartupMessages(source("franchise_war_functions.R"))
 if (!exists("grid_jobs")) source("pipeline_jobs.R")
+# the site's width scale (Z_WIDTH_*), which the output checks hold the z-score team charts to
+if (!exists("Z_WIDTH_LIMITS")) suppressPackageStartupMessages(source("team_position_breakdown.R"))
 
 # ---- Calendar rules -----------------------------------------------------------
 # A season's data is "final" once the World Series is over; MVP / Cy Young are
@@ -516,6 +518,25 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
       if (length(lg_x) >= 2) {
         o <- order(lg_x); gaps <- diff(lg_x[o])
         if (any(abs(lg_w[o][-length(o)] - gaps) > 0.011) || lg_w[o][length(o)] != 0) problems <- c(problems, "legend groups do not carry the distance to the next legend")
+      }
+      # a z-score team chart's widths are on the site's one scale (team_position_breakdown.R,
+      # THE WIDTH SCALE OF THE Z-SCORE CHARTS): its width legend holds the same five keys on
+      # every chart, each as wide as the scale makes that z. A chart drawn on a scale of its
+      # own (as every chart was until December 7, 2026) shows other widths, or fewer keys.
+      if (grepl("^team_breakdowns", basename(dirname(f))) && grepl("_zscore\\.svg$", f)) {
+        wl <- regmatches(svg, regexpr("<g class='lgd lgd-width'[^>]*>\n<text [^>]*>[^<]*</text>\n(<line [^>]*/>\n)+(<text [^>]*>[^<]*</text>\n)+</g>", svg))
+        if (!exists("Z_WIDTH_LIMITS")) problems <- c(problems, "the site's width scale is not loaded (team_position_breakdown.R)")
+        else if (length(wl) != 1) problems <- c(problems, "no width legend group (lgd-width), or more than one")
+        else {
+          key_w <- as.numeric(sub(".*stroke-width: ([0-9.]+);.*", "\\1", regmatches(wl, gregexpr("<line [^>]*/>", wl))[[1]]))
+          key_l <- sub("<text [^>]*>([^<]*)</text>", "\\1", regmatches(wl, gregexpr("<text [^>]*>[^<]*</text>", wl))[[1]])[-1]
+          want_w <- (Z_WIDTH_RANGE[1] + (Z_WIDTH_BREAKS - Z_WIDTH_LIMITS[1]) / diff(Z_WIDTH_LIMITS) * diff(Z_WIDTH_RANGE)) * 72.27 / 25.4 * 0.75
+          if (!identical(key_l, Z_WIDTH_LABELS) || length(key_w) != length(want_w) || any(abs(key_w - want_w) > 0.006))
+            problems <- c(problems, sprintf("width legend is not the site's one scale (keys %s at %s)", paste(key_l, collapse = " "), paste(key_w, collapse = " ")))
+          # and no top player's season is drawn wider or thinner than the scale's two ends
+          seg_w <- as.numeric(sub(".*stroke-width: ([0-9.]+); stroke: #.*", "\\1", regmatches(svg, gregexpr("<line [^>]*style='stroke-width: [0-9.]+; stroke: #[0-9A-Fa-f]{6};' />", svg))[[1]]))
+          if (length(seg_w) == 0 || any(seg_w < min(want_w) - 0.006 | seg_w > max(want_w) + 0.006)) problems <- c(problems, "a season is drawn outside the site's width scale, or no season is found")
+        }
       }
       if (grepl("#FE01[A-D][01]", svg)) problems <- c(problems, "layer marks left in the file")
       if (grepl("#FE02[0-9][01]", svg)) problems <- c(problems, "player-line marks left in the file")
