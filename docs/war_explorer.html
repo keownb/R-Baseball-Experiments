@@ -422,8 +422,8 @@
     const panzoomContainer = document.getElementById('panzoom-container');
     const resetBtn = document.getElementById('reset-zoom');
 
-    // Zoom and pan come from the Panzoom script, which is loaded from a CDN. If it did
-    // not arrive the chart is still shown, just without zoom.
+    // Zoom and pan come from the Panzoom script, which is served with the site (vendor/).
+    // If it did not arrive the chart is still shown, just without zoom.
     const panzoom = typeof Panzoom === 'function'
       ? Panzoom(panzoomContainer, { maxScale: 5, minScale: 0.5, contain: 'outside' })
       : { reset() {}, zoomWithWheel() {}, pan() {}, getPan() { return { x: 0, y: 0 }; }, getScale() { return 1; } };

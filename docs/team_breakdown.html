@@ -111,11 +111,9 @@
     .checkbox-group { display: flex; align-items: center; gap: 6px; }
     .checkbox-group input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
     .checkbox-group label { font-size: 14px; color: var(--ink); cursor: pointer; }
-    .controls .spacer { flex: 1 1 auto; }
     /* the four switches stay together: where the row is too short for all of them they go to
        the next line as one group, not two and two */
     .controls .switches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
-    .controls #reset-zoom { margin-left: auto; }       /* the two buttons keep to the right when they stand on a line of their own */
     .reset-btn {
       font: inherit;
       font-size: 13px;
@@ -163,9 +161,9 @@
     .player-results li.none { color: var(--muted); cursor: default; }
     /* previous / next team beside the Team menu */
     .step-btn { padding: 5px 9px; }
-    /* The chart bar: Find a player and the position pills, in the line over the frame (beside
-       the hint). It sticks to the top of the window with the pinned legend and moves under it
-       when that is shown, so both stay in reach while the chart is read */
+    /* The chart bar: Find a player, the position pills, Reset Zoom and Copy link, in the line
+       over the frame (beside the hint). It sticks to the top of the window with the pinned
+       legend and moves under it when that is shown, so all stay in reach while the chart is read */
     .chart-bar {
       position: sticky;
       top: 0;
@@ -201,7 +199,10 @@
     }
     .pill:hover { border-color: var(--accent); color: var(--accent); }
     .pill[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-    @media (max-width: 960px) { .chart-bar { margin-top: 0; flex-wrap: wrap; } }       /* no room beside the hint: a line of its own */
+    /* Reset Zoom and Copy link, after the pills, as small as they are */
+    .bar-buttons { display: flex; gap: 4px; margin-left: 6px; }
+    .chart-bar .reset-btn { font-size: 12px; height: 22px; padding: 0 8px; box-sizing: border-box; white-space: nowrap; }
+    @media (max-width: 1140px) { .chart-bar { margin-top: 0; flex-wrap: wrap; } }       /* no room beside the hint: a line of its own */
 
     .plot-header {                  /* a slim line over the chart: the hint only (the chart carries its own title) */
       display: flex;
@@ -341,7 +342,7 @@
     <summary>About this view</summary>
     <p><strong>Top 5:</strong> The top 5 players for a position by cumulative WAR with that team.</p>
     <p><strong>Best in Gap Years:</strong> The best player at a position in years where there wasn’t a Top 5 player. Only players with two consecutive seasons qualify, because we’re trying to identify franchise players vs one-season rentals.</p>
-    <p><strong>Other players:</strong> Other players with two consecutive seasons on the team, or one season with 2+ WAR.</p>
+    <p><strong>Other players:</strong> Other players with 2+ seasons on the team, or one season with 2+ WAR.</p>
     <p><em>Mouse over any line to see more information: player's name, active years, and cumulative WAR—or click any line or name to open their Baseball-Reference / FanGraphs page.</em></p>
     <p><strong>Scale:</strong> Linear vs Log. Linear is recommended, but Log can be useful for comparing players at positions that rack up less WAR (especially relief pitching), and on teams with a hero outlier who stretches the Y axis.</p>
     <p><strong>Line Width:</strong> Constant vs Z-Score. Z-Score shows how many standard deviations the player’s WAR was for that season compared to a 3-year rolling average for the position. The thickest lines are truly historic seasons.</p>
@@ -457,10 +458,6 @@
       </div>
     </div>
     </div>
-
-    <span class="spacer"></span>
-    <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
-    <button class="reset-btn" id="share-link" title="Copy shareable link">Copy link</button>
   </div>
 
   <div class="plot-container">
@@ -477,6 +474,10 @@
         </div>
       </div>
       <nav class="pos-pills" id="pos-pills" aria-label="Jump to a position" hidden></nav>
+      <span class="bar-buttons">
+        <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
+        <button class="reset-btn" id="share-link" title="Copy shareable link">Copy link</button>
+      </span>
     </div>
     <div class="legend-pin" id="legend-pin" hidden></div>
     <div class="image-wrapper" id="image-wrapper">
@@ -520,8 +521,8 @@
     const panzoomContainer = document.getElementById('panzoom-container');
     const imageWrapper = document.getElementById('image-wrapper');
 
-    // Zoom and pan come from the Panzoom script, which is loaded from a CDN. If it did
-    // not arrive the chart is still shown, just without zoom.
+    // Zoom and pan come from the Panzoom script, which is served with the site (vendor/).
+    // If it did not arrive the chart is still shown, just without zoom.
     const panzoom = typeof Panzoom === 'function'
       ? Panzoom(panzoomContainer, { maxScale: 5, minScale: 0.5, contain: 'outside' })
       : { reset() {}, zoomWithWheel() {}, pan() {}, getPan() { return { x: 0, y: 0 }; }, getScale() { return 1; } };
@@ -596,6 +597,9 @@
     if (urlParams.has('postseason')) postseasonCheck.checked = urlParams.get('postseason') === '1';
     if (urlParams.has('names')) namesCheck.checked = urlParams.get('names') !== '0';
     if (urlParams.has('labels')) labelsCheck.checked = urlParams.get('labels') !== '0';
+    // view=<zoom>_<x>_<y>[_<top>]: the view a copied link asks for (Copy link, below). It is
+    // gone to once, when the link's chart has been drawn; the address itself does not keep it.
+    let wantView = parseView(urlParams.get('view'));
 
     // The chart is one SVG with every overlay drawn in it as a group of its own
     // (award markers, postseason lines, the gap-year names). It is fetched and placed in the page
@@ -637,6 +641,7 @@
         // page sits in a background tab; resetting at once left such a tab zoomed in).
         if (viewReset || !hadChart) { viewReset = false; requestAnimationFrame(resetZoom); }
         else legendPinSoon();                         // the view is kept: only the pinned legend looks again
+        wantedViewSoon();                             // a link's view, after the chart's own start
       } catch (err) {
         if (seq !== loadSeq) return;
         currentUrl = null;
@@ -653,6 +658,7 @@
           currentUrl = url;                           // this chart is on show: asking for it again changes nothing
           setSwitchable(false);
           requestAnimationFrame(resetZoom);
+          wantedViewSoon();
         };
         img.onerror = () => {
           if (seq !== loadSeq) return;
@@ -759,7 +765,7 @@
         show = seen < (bottom - top) / 2;            // less than half of the chart's own row is in sight
       }
       legendPin.classList.toggle('is-shown', show);
-      // the chart bar (Find a player, the position pills) sticks to the top of the window too:
+      // the chart bar (Find a player, the position pills, Reset Zoom, Copy link) sticks to the top of the window too:
       // where the strip is shown over it, it moves down to stand under it
       const bar = document.getElementById('chart-bar');
       bar.style.transform = '';
@@ -834,9 +840,63 @@
     namesCheck.addEventListener('change', updatePlot);
     labelsCheck.addEventListener('change', updatePlot);
 
+    // --- Copy link: the address, with the view added ---
+    // The address says which chart is on show and how (updatePlot, syncPlayerParam). The link
+    // that is copied adds where the reader is looking, as view=<zoom>_<x>_<y>[_<top>]: the
+    // zoom; the point of the chart, as parts of its width and of its height, that stands in
+    // the middle of what the window shows of the frame; and, when the page is scrolled, where
+    // the frame's top stands in the window (px). Nothing is added while the chart stands as it
+    // started and the page is at its top. A link with a view goes there once, when its chart
+    // has been drawn (wantedViewSoon); in a window of another size the same point of the chart
+    // is in the middle at the same zoom. The address itself never carries the view.
+    function frameMiddle() {
+      const f = imageWrapper.getBoundingClientRect();
+      const top = Math.max(f.top, 0), bottom = Math.min(f.bottom, window.innerHeight);
+      return { x: f.left + f.width / 2, y: bottom > top ? (top + bottom) / 2 : f.top + f.height / 2, frame: f };
+    }
+    function viewParam() {
+      const chart = plotHolder.querySelector('svg, img');
+      if (!chart || typeof panzoom.zoom !== 'function') return null;       // no chart on show, or no zoom
+      const r = chart.getBoundingClientRect(), m = frameMiddle(), f = m.frame;
+      if (!(r.width > 0 && r.height > 0)) return null;
+      const scrolled = window.scrollY > 0.5;
+      const asStarted = Math.abs(r.left - f.left - imageWrapper.clientLeft) < 1 && Math.abs(r.top - f.top - imageWrapper.clientTop) < 1 &&
+                        Math.abs(r.width - imageWrapper.clientWidth) < 1;
+      if (asStarted && !scrolled) return null;
+      const num = (v, digits) => String(+v.toFixed(digits));
+      return [num(panzoom.getScale(), 5), num((m.x - r.left) / r.width, 5), num((m.y - r.top) / r.height, 5)]
+        .concat(scrolled ? [num(f.top, 1)] : []).join('_');
+    }
+    function parseView(text) {
+      const a = text ? text.split('_').map(Number) : [];
+      if ((a.length !== 3 && a.length !== 4) || !a.every(Number.isFinite) || !(a[0] > 0)) return null;
+      const part = v => Math.min(1, Math.max(0, v));
+      return { zoom: a[0], x: part(a[1]), y: part(a[2]), top: a.length === 4 ? a[3] : null };
+    }
+    // the zoom first, and the page's scroll; once that is drawn, the chart is moved so that
+    // the link's point stands in the middle of what the window shows of the frame
+    function applyView(v) {
+      const chart = plotHolder.querySelector('svg, img');
+      if (!chart || typeof panzoom.zoom !== 'function') return;
+      panzoom.zoom(v.zoom, { animate: false });
+      if (v.top !== null) window.scrollTo({ top: window.scrollY + imageWrapper.getBoundingClientRect().top - v.top, behavior: 'instant' });
+      afterFrames(2, () => {
+        const r = chart.getBoundingClientRect(), m = frameMiddle(), s = panzoom.getScale(), p = panzoom.getPan();
+        panzoom.pan(p.x + (m.x - r.left - v.x * r.width) / s, p.y + (m.y - r.top - v.y * r.height) / s, { animate: false });
+      });
+    }
+    // the first chart of a link that names a view: after the chart's own start (resetZoom) has been drawn
+    function wantedViewSoon() {
+      const v = wantView;
+      wantView = null;
+      if (v) afterFrames(3, () => applyView(v));
+    }
+
     document.getElementById('share-link').addEventListener('click', () => {
       const btn = document.getElementById('share-link');
-      const url = window.location.href;
+      let url = window.location.href;
+      const view = viewParam();
+      if (view) { const link = new URL(url); link.searchParams.set('view', view); url = link.toString(); }
       const byHand = () => window.prompt('Copy this link:', url);
       // the clipboard API exists only on https and localhost
       if (!navigator.clipboard) { byHand(); return; }
@@ -1152,8 +1212,9 @@
         pk = same ? playerKey(same) : null;
       }
       if (!pk || !lockPlayer(pk, panel, false)) { searchInput.value = ''; syncPlayerParam(); return; }
-      // a link's player is gone to once the new chart's own start (resetZoom) has been drawn
-      if (fromLink) afterFrames(3, () => { if (lock && lock.pk === pk) goToRow(lock.row, showLockTip); });
+      // a link's player is gone to once the new chart's own start (resetZoom) has been drawn;
+      // not where the link names a view too: that view is gone to instead, and he is held in it
+      if (fromLink && !wantView) afterFrames(3, () => { if (lock && lock.pk === pk) goToRow(lock.row, showLockTip); });
     }
 
     function renderSearch() {
@@ -1258,7 +1319,7 @@
     // is still on its way; the held player while the chart stays the same club's (sameChart)
     function playerParamInto(params, sameChart, firstChart) {
       lockKeep = sameChart;
-      if (!sameChart && !firstChart) wantPlayer = wantPanel = null;   // another chart was chosen before the link's had come
+      if (!sameChart && !firstChart) wantPlayer = wantPanel = wantView = null;   // another chart was chosen before the link's had come
       if (wantPlayer) addPlayerParam(params, wantPlayer, wantPanel);
       else if (sameChart && lock) addPlayerParam(params, lock.pk, lock.panelParam);
     }
