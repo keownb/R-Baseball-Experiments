@@ -363,7 +363,7 @@
     <div class="legend-pin" id="legend-pin" hidden></div>
     <div class="image-wrapper" id="image-wrapper">
       <div class="panzoom-container" id="panzoom-container">
-        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612071051" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style>.plot-message { display: none; }</style><img src="team_breakdowns/SEA_linear_const.svg?v=202612071530" alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
       </div>
     </div>
   </div>
@@ -568,10 +568,12 @@
       }
     }
 
-    // The legend row follows the checkboxes. Each legend is a group of its own in the
+    // The legend follows the checkboxes. Each legend is a group of its own in the
     // chart (class lgd, with its left edge and the distance to the next legend's): an
     // overlay that is switched off takes its legend with it, and the legends to its
-    // right move left by that much, which is where the chart itself would draw them.
+    // right in the same row move left by that much, which is where the chart itself
+    // would draw them. The legend has two rows: the line legend (data-row="1") stands
+    // alone in the first and never moves; the others share the second.
     function layoutLegends() {
       const groups = [...plotHolder.querySelectorAll('g.lgd')];
       const off = g => (g.classList.contains('lgd-awards') && !awardsCheck.checked) ||
@@ -580,14 +582,15 @@
         const x = parseFloat(g.getAttribute('data-x'));
         let dx = 0;
         for (const h of groups) {
-          if (off(h) && parseFloat(h.getAttribute('data-x')) < x) dx += parseFloat(h.getAttribute('data-w')) || 0;
+          if (off(h) && (h.getAttribute('data-row') || '') === (g.getAttribute('data-row') || '') &&
+              parseFloat(h.getAttribute('data-x')) < x) dx += parseFloat(h.getAttribute('data-w')) || 0;
         }
         if (dx) g.setAttribute('transform', `translate(${-dx},0)`); else g.removeAttribute('transform');
       }
       renderLegendPin();
     }
 
-    // The pinned legend: the chart's own legend row, copied out of the chart as it stands
+    // The pinned legend: the chart's own legend (both of its rows), copied out of the chart as it stands
     // (so its wording and keys are the chart's), in a strip over the frame that neither pans
     // nor zooms and stays at the top of the window when the page is scrolled. The chart
     // keeps its row. Copied: the legend groups, with the places layoutLegends() gave them,
@@ -602,7 +605,9 @@
       const title = groups.length ? groups[0].querySelector('text') : null;
       legendPin.replaceChildren();
       if (!title || !chart.viewBox.baseVal.width) { legendPin.hidden = true; pinRow = null; return; }
-      const base = parseFloat(title.getAttribute('y')), top = base - PIN_ABOVE, height = PIN_ABOVE + PIN_BELOW;
+      // from the first row's baseline to the last row's: each legend's first text stands on its row
+      const bases = groups.map(g => g.querySelector('text')).filter(Boolean).map(t => parseFloat(t.getAttribute('y'))).filter(Number.isFinite);
+      const top = Math.min(...bases) - PIN_ABOVE, height = Math.max(...bases) + PIN_BELOW - top;
       pinRow = { top, height };
       const strip = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       strip.setAttribute('viewBox', `${chart.viewBox.baseVal.x} ${top} ${chart.viewBox.baseVal.width} ${height}`);
@@ -668,7 +673,7 @@
 
       // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612071051`);
+      loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=202612071530`);
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-names', !showNames);

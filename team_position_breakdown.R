@@ -13,6 +13,11 @@ source("franchise_war_functions.R")
 # =============================================================================
 
 GREY_ONE_SEASON_STAYS <- FALSE     # TRUE draws the single-season stays of players outside the top five too
+LONE_SEASON_MIN_WAR <- 2             # a player's only season with the club at a position is drawn (grey) from this much WAR
+# The three keys of the line legend, in its order (the first row of the legend)
+TOP_KEY <- "Top 5 (Team WAR)"
+GAP_KEY <- "Best in Gap Years (2+ yr)"
+OTHER_KEY <- "Other players (2+ years or 2+ WAR in one year)"
 
 generate_team_position_plot <- function(
     war_batting,
@@ -180,8 +185,8 @@ generate_team_position_plot <- function(
   # Player category
   team_cum <- team_cum %>%
     mutate(player_category = case_when(
-      is_top ~ "Top 5 (Team WAR)",
-      is_best_ghost ~ "Best in Gap Years (2+ yr)",
+      is_top ~ TOP_KEY,
+      is_best_ghost ~ GAP_KEY,
       TRUE ~ "Other Players"
     ))
   
@@ -241,22 +246,40 @@ generate_team_position_plot <- function(
   # Create the plot. Every line is drawn season by season, each season a rise
   # across its own year (season_path(); see SEASONS ON THE YEAR AXIS in
   # franchise_war_functions.R).
-  # Players outside the top five: one thin grey line per unbroken run of two or
-  # more seasons, through every season of the run. A stretch in which the player
-  # was the best in gap years is drawn over it in colour below. (Until December
-  # 2026 the grey line left those seasons out and cut straight across them.)
-  # A stay of a single season is not drawn, as it never was while a season was a
-  # point: there are 400 to 1,400 of them per club, and as rises along the zero
-  # line they did nothing but thicken it (they were drawn for one day, in the
-  # build of December 4, 2026). The y axis still reaches as far as the lowest and
-  # highest of those seasons (expand_limits), as it did that day, so that taking
-  # them out moved nothing else on any chart.
-  grey_stints <- team_cum %>% filter(!is_top) %>% group_by(stint_id) %>% filter(n() >= 2 | GREY_ONE_SEASON_STAYS) %>% ungroup()
+  # Players outside the top five: one thin grey line per stay (an unbroken run of
+  # seasons), through every season of it. A stretch in which the player was the
+  # best in gap years is drawn over it in colour below. (Until December 2026 the
+  # grey line left those seasons out and cut straight across them.)
+  # A stay of ONE season is drawn in two cases (since December 7, 2026):
+  #  - the player has another stay with the club at this position (a return, or
+  #    two separate seasons): it is part of his line there, in the same style as
+  #    the rest of it, and nothing joins the stays (the page's hover does);
+  #  - it is his only season here and was worth LONE_SEASON_MIN_WAR or more.
+  # The other one-season stays are not drawn: there are 400 to 1,200 of them per
+  # club, and as rises along the zero line they did nothing but thicken it (all of
+  # them were drawn for one day, in the build of December 4, 2026; from then until
+  # December 7 none was, which left a return like Gerrit Cole's 2026 off the
+  # Yankees' page). The y axis reaches as far as the lowest and highest of every
+  # season, drawn or not (expand_limits), so that this rule moves nothing else.
+  team_cum <- team_cum %>%
+    group_by(stint_id) %>% mutate(stint_len = n()) %>%
+    group_by(player_ID, position) %>% mutate(n_stints = n_distinct(stint_id),
+                                             has_gap_run = any(is_best_ghost & ghost_run_len >= 2, na.rm = TRUE)) %>%
+    ungroup() %>%
+    # a one-season stay of a player with another stay here; where he was the best in a
+    # gap year in it and has a gap-year run of two seasons or more here, it is drawn
+    # like that run (the "same style as the rest of his line")
+    mutate(one_season_return = !is_top & stint_len == 1 & n_stints > 1,
+           gap_return = one_season_return & is_best_ghost & has_gap_run)
+  grey_stints <- team_cum %>% filter(!is_top) %>%
+    filter(stint_len >= 2 | GREY_ONE_SEASON_STAYS | one_season_return | WAR >= LONE_SEASON_MIN_WAR)
   p <- ggplot(team_cum, aes(x = year_ID, y = cumWAR)) +
     geom_line(
       data = season_path(grey_stints, "stint_id", "cumWAR"),
-      aes(x = px, y = py, group = stint_id),
-      color = "gray75", linewidth = 0.3, alpha = 0.5
+      # the colour is the legend's third key (gray75 in the scale below), so the legend
+      # draws that key as these lines are drawn: this width, at half strength
+      aes(x = px, y = py, group = stint_id, color = !!OTHER_KEY),
+      linewidth = 0.3, alpha = 0.5
     ) +
     expand_limits(y = range(c(team_cum$cumWAR, team_cum$cumWAR - team_cum$WAR)))
   
@@ -275,14 +298,17 @@ generate_team_position_plot <- function(
   }
   
   # Best ghost lines: only runs of 2+ consecutive seasons, as the legend says.
-  # A single-season best is not highlighted (see ghost_runs above).
-  # The line layers appear in the colour legend only; with show.legend = TRUE
-  # they were also drawn through every postseason and award key.
-  LINE_LEGEND <- c(colour = TRUE, linetype = FALSE, shape = FALSE, size = FALSE, fill = FALSE, linewidth = FALSE)
+  # A single-season best is not highlighted (see ghost_runs above), except a
+  # one-season return of a player who has such a run here (gap_return above): it
+  # is drawn like the run and, being one season, gets no name of its own.
+  # Each line layer draws the key of its own kind of line in the colour legend, as it
+  # draws the line (ggplot's default: a layer shows in the legends of what it maps, for
+  # the values it holds). Until December 7, 2026 they were forced into every key of the
+  # colour legend (show.legend = TRUE for colour), so each key was two lines, one on the other.
   p <- p + geom_line(
-    data = season_path(filter(team_cum, is_best_ghost, ghost_run_len >= 2), "ghost_run_id", "cumWAR"),
+    data = season_path(filter(team_cum, is_best_ghost, ghost_run_len >= 2 | gap_return), "ghost_run_id", "cumWAR"),
     aes(x = px, y = py, group = ghost_run_id, color = player_category),
-    linewidth = 0.7, show.legend = LINE_LEGEND
+    linewidth = 0.7
   )
 
   # Top players: z-score segments or constant lines
@@ -291,8 +317,7 @@ generate_team_position_plot <- function(
       data = top_segments,
       aes(x = year_ID - SEASON_HALF, xend = year_ID + SEASON_HALF, y = cumWAR - WAR, yend = cumWAR,
           linewidth = width_z, color = player_category),
-      lineend = "round", linejoin = "round",
-      show.legend = replace(LINE_LEGEND, "linewidth", TRUE)
+      lineend = "round", linejoin = "round"
     ) +
     scale_linewidth_continuous(
       name = "Positional Dominance (σ)",        # was "(σ above mean)": see the legend note at guides() below
@@ -307,7 +332,7 @@ generate_team_position_plot <- function(
     p <- p + geom_line(
       data = season_path(filter(team_cum, is_top), "stint_id", "cumWAR"),
       aes(x = px, y = py, group = stint_id, color = player_category),
-      linewidth = 1.2, show.legend = LINE_LEGEND
+      linewidth = 1.2
     )
   }
 
@@ -436,9 +461,9 @@ generate_team_position_plot <- function(
   # Color scale + labels
   p <- p +
     scale_color_manual(name = NULL,
-      values = c("Top 5 (Team WAR)" = team_color,
-                 "Best in Gap Years (2+ yr)" = ghost_highlight_color),
-      guide = guide_legend(override.aes = list(linewidth = 2))
+      # the legend's order: the top five first, then the gap years (alphabetical until December 7, 2026)
+      breaks = c(TOP_KEY, GAP_KEY, OTHER_KEY),
+      values = setNames(c(team_color, ghost_highlight_color, "gray75"), c(TOP_KEY, GAP_KEY, OTHER_KEY))
     ) +
     # the names first and the top players' labels over them: should the two still
     # touch after settle_team_chart(), it is the label that stays whole
@@ -486,7 +511,11 @@ generate_team_position_plot <- function(
       legend.justification = "left",
       legend.box = "horizontal",
       legend.box.just = "left",
-      legend.margin = margin(0, 0, 5, 0),
+      # the legend is two rows since December 7, 2026 (two_row_legend() below): the rows'
+      # heights and the room under them are set there, in LEGEND_ROW_PT and LEGEND_BELOW_PT
+      legend.margin = margin(0, 0, 0, 0),
+      legend.key.height = unit(LEGEND_KEY_PT, "pt"),
+      legend.box.spacing = unit(LEGEND_BELOW_PT, "pt"),
       legend.spacing.x = unit(0.6, "cm"),
       legend.key.width = unit(1.6, "cm"),
       panel.spacing = unit(0.8, "lines"),
@@ -507,7 +536,9 @@ generate_team_position_plot <- function(
     # award keys were spelled out ("Cy Young", "All Star": 37 pt more), which put the
     # +4σ label 12 pt past the edge; at 0.7 cm the row ends 30 pt inside it.
     guides(
-      color = guide_legend(order = 1),
+      # the three line keys at the widths of the constant-width charts' lines (a z-score
+      # chart's top-five lines have every width; its key is drawn at this one too)
+      color = guide_legend(order = 1, override.aes = list(linewidth = c(1.2, 0.7, 0.3))),
       linetype = guide_legend(order = 2),
       shape = guide_legend(order = 3, theme = theme(legend.key.width = unit(0.6, "cm"))),
       size = guide_legend(order = 3, theme = theme(legend.key.width = unit(0.6, "cm"))),
@@ -521,6 +552,8 @@ generate_team_position_plot <- function(
       caption = paste0("Source: ", war_source_label(), " WAR + Lahman")
     )
   
+  p <- two_row_legend(p)
+
   # Attach position count for dynamic sizing, and the top-N lists per position
   attr(p, "n_positions") <- length(positions_with_data)
   attr(p, "meta") <- list(
@@ -552,6 +585,49 @@ generate_team_position_plot <- function(
     arrange(position, desc(total_WAR))
   
   return(p)
+}
+
+# =============================================================================
+# THE LEGEND IN TWO ROWS
+# =============================================================================
+# Row 1: the line legend (the three kinds of line). Row 2: every other legend (Postseason,
+# Awards, the line-width legend of the z-score charts), side by side as before. ggplot lays
+# the legends of one side out in one row or one column, so the plot's guides are given a
+# box of their own making: the first legend (order = 1, the colour legend) over the others.
+#
+# The two rows take exactly the room the one row and the space under it took (a row of
+# 22.3448 pt, the 17.34 pt key and 5 pt under it, and 11 pt of space to the panels:
+# LEGEND_BLOCK_PT), so nothing under the legend moved when the second row came: every
+# panel, line, label and axis of a team chart stands where it stood. The keys are 13 pt
+# high instead of 17.34.
+LEGEND_BLOCK_PT <- 22.3448 + 11     # one row and the space under it, until December 7, 2026
+LEGEND_BELOW_PT <- 3                # the space under the two rows
+LEGEND_ROW_PT <- (LEGEND_BLOCK_PT - LEGEND_BELOW_PT) / 2
+LEGEND_KEY_PT <- 13
+
+two_row_legend <- function(p) {
+  one_row <- p$guides
+  p$guides <- ggproto(NULL, one_row,
+    package_box = function(self, grobs, position, theme) {
+      if (position != "top" || !is.list(grobs) || length(grobs) < 2 || !all(vapply(grobs, inherits, logical(1), "gtable")))
+        return(ggproto_parent(one_row, self)$package_box(grobs, position, theme))
+      # a row: its legends side by side from the left, in a cell LEGEND_ROW_PT high
+      spacing <- grid::convertWidth(theme$legend.spacing.x, "cm")
+      row_of <- function(legends) {
+        widths <- do.call(grid::unit.c, lapply(legends, function(g) sum(g$widths)))
+        legends <- lapply(legends, function(g) grid::editGrob(g, vp = grid::viewport(x = 0, y = 1, just = c("left", "top"),
+                                                                                    width = sum(g$widths), height = sum(g$heights))))
+        row <- gtable::gtable_row("legend-row", grobs = legends, widths = widths, height = grid::unit(LEGEND_ROW_PT, "pt"))
+        gtable::gtable_add_col_space(row, spacing)
+      }
+      rows <- list(row_of(grobs[1]), row_of(grobs[-1]))
+      stacked <- theme
+      stacked$legend.box <- "vertical"
+      stacked$legend.box.just <- c("left", "top")
+      stacked$legend.spacing.y <- grid::unit(0, "pt")
+      ggproto_parent(one_row, self)$package_box(rows, position, stacked)
+    })
+  p
 }
 
 # =============================================================================

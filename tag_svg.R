@@ -204,8 +204,8 @@ tag_player_lines <- function(file, p, tags) {
     d <- as.data.frame(d[as.character(d[[fcol]]) == fv, , drop = FALSE])
     ev <- function(a) rlang::eval_tidy(L$mapping[[a]], d)
     lname <- if (inherits(L$geom, "GeomSegment")) { if (!is.null(L$aes_params$linetype)) "away" else "zscore_segments" } else
-      if (is.null(L$mapping$colour)) "grey" else if (identical(rlang::as_label(L$mapping$group), "ghost_run_id")) "ghost" else "lines"
-    exp_col <- if (!is.null(L$mapping$colour)) .hexcol(scale_map("colour", ev("colour"))) else rep(.hexcol(L$aes_params$colour %||% NA), nrow(d))
+      if (is.null(L$mapping$colour) || is.character(L$mapping$colour) || (rlang::is_quosure(L$mapping$colour) && is.character(rlang::quo_get_expr(L$mapping$colour)))) "grey" else if (identical(rlang::as_label(L$mapping$group), "ghost_run_id")) "ghost" else "lines"
+    exp_col <- if (!is.null(L$mapping$colour)) rep_len(.hexcol(scale_map("colour", ev("colour"))), nrow(d)) else rep(.hexcol(L$aes_params$colour %||% NA), nrow(d))
     exp_w <- if (!is.null(L$mapping$linewidth)) as.numeric(scale_map("linewidth", ev("linewidth"))) * TAG_MM_TO_SVG else rep((L$aes_params$linewidth %||% NA) * TAG_MM_TO_SVG, nrow(d))
     # candidates: one per group (lines) or per row (segments), with their svg geometry and style
     if (inherits(L$geom, "GeomLine")) {

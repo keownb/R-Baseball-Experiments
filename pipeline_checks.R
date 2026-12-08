@@ -500,6 +500,17 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
         tag <- regmatches(svg, gregexpr(sprintf("<g class='lgd lgd-%s' data-x='[0-9.]+' data-w='[0-9.]+'>\n<text [^>]*>%s</text>", lg, c(awards = "Awards", postseason = "Postseason")[[lg]]), svg))[[1]]
         if (length(tag) != 1) problems <- c(problems, sprintf("%d %s legend groups", length(tag), lg))
       }
+      # a team chart's legend has two rows: the line legend is a group of its own in row 1, with
+      # its three keys in this order; the other legends (no data-row) stand in the row below
+      if (grepl("team_breakdowns", f, fixed = TRUE)) {
+        line_legend <- regmatches(svg, regexpr("<g class='lgd lgd-lines' data-x='[0-9.]+' data-w='0.00' data-row='1'>\n(<line [^>]*/>\n){3}(<text [^>]*>[^<]*</text>\n){3}</g>", svg))
+        if (length(line_legend) != 1 || lengths(regmatches(svg, gregexpr("lgd-lines", svg, fixed = TRUE))) != 1) {
+          problems <- c(problems, "no line legend group (lgd-lines) with three keys, or more than one")
+        } else if (!identical(sub("<text [^>]*>([^<]*)</text>", "\\1", regmatches(line_legend, gregexpr("<text [^>]*>[^<]*</text>", line_legend))[[1]]),
+                              c("Top 5 (Team WAR)", "Best in Gap Years (2+ yr)", "Other players (2+ years or 2+ WAR in one year)"))) {
+          problems <- c(problems, "line legend keys are not Top 5, Best in Gap Years, Other players in this order")
+        }
+      } else if (grepl("lgd-lines", svg, fixed = TRUE)) problems <- c(problems, "a grid chart has a line legend group")
       lg_x <- as.numeric(sub(".*data-x='([0-9.]+)'.*", "\\1", regmatches(svg, gregexpr("<g class='lgd lgd-[a-z]+' data-x='[0-9.]+' data-w='[0-9.]+'>", svg))[[1]]))
       lg_w <- as.numeric(sub(".*data-w='([0-9.]+)'.*", "\\1", regmatches(svg, gregexpr("<g class='lgd lgd-[a-z]+' data-x='[0-9.]+' data-w='[0-9.]+'>", svg))[[1]]))
       if (length(lg_x) >= 2) {

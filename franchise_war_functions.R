@@ -455,9 +455,32 @@ asterisk_layer <- function(rows) {
 SWITCHABLE_LAYERS <- c(awards = "#FE01A", postseason = "#FE01B", names = "#FE01C", labels = "#FE01D")
 LEGEND_GROUPS <- c(awards = "^Awards$", postseason = "^Postseason$", width = "^Positional Dominance")
 
+# The line legend of a team chart (the kinds of line: the top five, the gap years, the
+# other players) as a group: <g class='lgd lgd-lines' data-x=... data-w='0.00' data-row='1'>.
+# It has no title; it is known by its first label (LINE_LEGEND_FIRST_LABEL), with as many
+# keys (lines) directly before its labels. It stands alone in the legend's first row and is
+# never switched off: data-row tells the page that the legends of the second row do not
+# move it, and it moves none of them. A chart without that label (every grid chart) is
+# left as it is.
+LINE_LEGEND_FIRST_LABEL <- "Top 5 (Team WAR)"
+wrap_svg_line_legend <- function(x, file = "") {
+  label_re <- "^<text x='[-0-9.]+' y='[-0-9.]+' style='font-size: 8.80px;"
+  first <- which(grepl(label_re, x) & endsWith(x, paste0(">", LINE_LEGEND_FIRST_LABEL, "</text>")))
+  if (length(first) == 0) return(x)
+  if (length(first) > 1) stop("the line legend appears twice in ", file)
+  last <- first; while (last < length(x) && grepl(label_re, x[last + 1])) last <- last + 1L
+  start <- first; while (start > 1 && grepl("^<line ", x[start - 1])) start <- start - 1L
+  keys <- first - start; labels <- last - first + 1L
+  if (keys == 0 || keys != labels) stop(sprintf("the line legend is not %d keys and as many labels in %s (%d keys)", labels, file, keys))
+  left <- as.numeric(sub("^<line x1='([-0-9.]+)'.*$", "\\1", x[start]))
+  c(x[seq_len(start - 1L)], sprintf("<g class='lgd lgd-lines' data-x='%.2f' data-w='0.00' data-row='1'>", left),
+    x[start:last], "</g>", if (last < length(x)) x[(last + 1L):length(x)])
+}
+
 # The legends of a drawn chart as groups. x: the lines of the file. svglite writes a
 # legend as its title, then its keys, then its labels, on consecutive lines.
 wrap_svg_legends <- function(x, file = "") {
+  x <- wrap_svg_line_legend(x, file)
   title_re <- "^<text x='([-0-9.]+)' y='[-0-9.]+' style='font-size: 11.00px; font-family: [^;']+;' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>([^<]*)</text>$"
   at <- grep(title_re, x)
   text <- sub(title_re, "\\2", x[at])

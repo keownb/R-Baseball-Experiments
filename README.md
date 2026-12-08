@@ -47,6 +47,20 @@ the next legend. A page that switches an overlay off hides its legend and moves
 the legends to its right left by that distance, which is where ggplot draws
 them when that legend is absent.
 
+A team chart's legend has two rows. The first is the line legend, a group of
+its own (`<g class='lgd lgd-lines' data-x data-w='0.00' data-row='1'>`): "Top 5
+(Team WAR)", "Best in Gap Years (2+ yr)" and "Other players (2+ years or 2+ WAR
+in one year)". It is always shown. The other legends stand in the row below and
+close up among themselves only. The two rows together are as high as the single
+row and its margin were, so nothing below the legend moved.
+
+Who is drawn on a team chart outside the top five: every stay of two or more
+seasons in a row; a one-season return of a player who has another stay with the
+club at that position (grey, or in the gap-years colour when that season is a
+best-in-gap season and the player has a gap-years run of 2+ there; nothing
+joins the stays); and a player's only season there when it was worth 2 WAR or
+more (`LONE_SEASON_MIN_WAR`).
+
 A page that cannot fetch its chart (one opened straight from disk, for
 instance) shows the same file as a picture instead, with every overlay on and
 the overlay checkboxes greyed.
