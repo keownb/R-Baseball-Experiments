@@ -342,11 +342,11 @@
     <p><strong>Top 5:</strong> The top 5 players for a position by cumulative WAR with that team.</p>
     <p><strong>Best in Gap Years:</strong> The best player at a position in years where there wasn’t a Top 5 player. Only players with two consecutive seasons qualify, because we’re trying to identify franchise players vs one-season rentals.</p>
     <p><strong>Other players:</strong> Other players with two consecutive seasons on the team, or one season with 2+ WAR.</p>
-    <p>Mouse over any line to see more information: player's name, active years, and cumulative WAR—or click any line or name to open their Baseball-Reference / FanGraphs page.</p>
+    <p><em>Mouse over any line to see more information: player's name, active years, and cumulative WAR—or click any line or name to open their Baseball-Reference / FanGraphs page.</em></p>
     <p><strong>Scale:</strong> Linear vs Log. Linear is recommended, but Log can be useful for comparing players at positions that rack up less WAR (especially relief pitching), and on teams with a hero outlier who stretches the Y axis.</p>
     <p><strong>Line Width:</strong> Constant vs Z-Score. Z-Score shows how many standard deviations the player’s WAR was for that season compared to a 3-year rolling average for the position. The thickest lines are truly historic seasons.</p>
     <p><strong>WAR Source:</strong> FanGraphs vs Baseball-Reference. The biggest difference is that fWAR measures pitching only based on outcomes a pitcher directly controls, and includes catcher framing. There are smaller differences in how they measure offense and defense. If you don’t already have an opinion, either is fine.</p>
-    <p><strong>Player:</strong> Finds a player on this team’s chart by any part of the name. Choosing one moves the chart to their line and keeps it highlighted, with its tooltip open, until you press Escape or click an empty spot.</p>
+    <p><strong>Player:</strong> Search for players on this chart by name; click to jump to their line.</p>
     <p><strong>Awards:</strong> Toggles whether MVP, Cy Young, and All-Star awards are shown.</p>
     <p><strong>Postseason:</strong> Toggles whether postseason outcomes are shown; these lines represent the farthest a team got, so an LCS line indicates a team won the LCS for their league and lost the World Series. Teams who lose their first series don’t get a line.</p>
     <p><strong>Gap-Year Names:</strong> Toggles off gap-year name labels for better line legibility; mouseovers still work.</p>
@@ -1177,7 +1177,7 @@
       if (q && !searchShown.length) {
         const li = document.createElement('li');
         li.className = 'none'; li.setAttribute('role', 'option'); li.setAttribute('aria-disabled', 'true');
-        li.textContent = 'No player of this chart by that name';
+        li.textContent = 'No player with that name on this chart';
         searchList.append(li);
       }
       searchList.hidden = !q;
