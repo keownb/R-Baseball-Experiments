@@ -1,0 +1,28 @@
+{
+  // The site's pages (built by Astro into dist/) and the Worker that serves the charts from R2.
+  // Deploys run in GitHub Actions (.github/workflows/deploy.yml): a pull request to the staging
+  // Worker, a push to master to production.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "baseball",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-06",
+  // A request that matches a file in dist/ is answered from there; only the rest reaches the Worker.
+  "assets": { "directory": "./dist", "binding": "ASSETS" },
+  // The chart SVGs and the four preview PNGs: plots/, plots_fg/, team_breakdowns/, team_breakdowns_fg/.
+  "r2_buckets": [{ "binding": "CHARTS", "bucket_name": "baseball-charts" }],
+  // Custom domain: Cloudflare creates the DNS record and the certificate.
+  "routes": [{ "pattern": "baseball.bricekeown.net", "custom_domain": true }],
+  // Staging: every pull request deploys here (no custom domain), so changes can be checked at
+  // baseball-staging.<account>.workers.dev before the merge.  It reads the same chart bucket.
+  "env": {
+    "staging": {
+      "name": "baseball-staging",
+      // bindings are not inherited by environments, so they are repeated
+      "assets": { "directory": "./dist", "binding": "ASSETS" },
+      "r2_buckets": [{ "binding": "CHARTS", "bucket_name": "baseball-charts" }],
+      "workers_dev": true,
+      // routes are inherited by environments; staging must never take the domain
+      "routes": []
+    }
+  }
+}

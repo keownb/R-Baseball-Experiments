@@ -1,0 +1,47 @@
+---
+// The one layout of every page: the <head> the five pages used to repeat, and the shared stylesheet.
+//
+// The stylesheet is written into each page as it stands in src/styles/site.css (no bundling, no
+// minifying), because a page must still work when it is opened from disk and because the build
+// checks look for some of its rules by their text.
+//
+// Slots:   "head-scripts"  before the stylesheet (the chart pages' pan and zoom library)
+//          "head"          after it (a page's own rules: they must come later to win)
+//          default         the page's <body>
+import siteCss from '../styles/site.css?raw';
+
+interface Props {
+  title: string;
+  /** og:title, where it differs from the title */
+  ogTitle?: string;
+  description?: string;
+  /** the page's address after the site's, e.g. "about"; "" for the home page */
+  path: string;
+  /** the link preview picture, e.g. "plots/all_1901.png" */
+  image?: string;
+}
+
+const { title, ogTitle = title, description, path, image } = Astro.props;
+const address = (to: string) => new URL(to, Astro.site).href;
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{title}</title>
+  <meta property="og:title" content={ogTitle}>
+  {description && <meta property="og:description" content={description}>}
+  <meta property="og:type" content="website">
+  <meta property="og:url" content={address(path)}>
+  {image && <meta property="og:image" content={address(image)}>}
+  {image && <meta name="twitter:card" content="summary_large_image">}
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚾</text></svg>">
+  <slot name="head-scripts" />
+  <style is:inline set:html={siteCss}></style>
+  <slot name="head" />
+</head>
+<body>
+<slot />
+</body>
+</html>

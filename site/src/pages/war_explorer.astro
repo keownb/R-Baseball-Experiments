@@ -1,0 +1,131 @@
+---
+// 30-Team Grid Explorer. Intro and "About this view" fold: src/content/pages/grid_explorer.md.
+// The script is src/scripts/war_explorer.js, put into the page as it is.
+import Layout from '../layouts/Layout.astro';
+import { stamp, stamped } from '../lib/build';
+import { pageText } from '../lib/texts';
+import script from '../scripts/war_explorer.js?raw';
+
+const { text, Content } = await pageText('grid_explorer');
+if (!text.data.intro) throw new Error('src/content/pages/grid_explorer.md needs an intro');
+---
+<Layout
+  title="MLB Franchise WAR Explorer"
+  description="30-team grid of cumulative WAR by franchise. Filter by position, era, awards, and postseason appearances."
+  path="war_explorer"
+  image="plots/all_1901.png"
+>
+  <script is:inline src="vendor/panzoom-4.5.1.min.js" slot="head-scripts"></script>
+  <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
+  <div class="page-wide">
+  <header class="masthead">
+    <h1><a href="./">MLB Franchise WAR</a> <span class="page-name">· Grid Explorer</span></h1>
+    <nav><a href="./">Home</a><a href="about">About</a><a href="changelog">AI Changelog</a><a href="team_breakdown" id="nav-breakdown">Team Breakdown →</a></nav>
+  </header>
+  <p class="intro-plain" id="view-intro">
+    {text.data.intro}
+  </p>
+  <details class="how-to" id="about-view">
+    <summary>About this view</summary>
+    <Content />
+  </details>
+  <div class="controls">
+    <div class="control-group">
+      <label for="position">Position</label>
+      <select id="position">
+        <option value="all">All Players</option>
+        <option value="batters">Position Players</option>
+        <option value="pitchers">All Pitchers</option>
+        <optgroup label="Position Players">
+          <option value="c">Catcher (C)</option>
+          <option value="1b">First Base (1B)</option>
+          <option value="2b">Second Base (2B)</option>
+          <option value="ss">Shortstop (SS)</option>
+          <option value="3b">Third Base (3B)</option>
+          <option value="of">Outfield (OF)</option>
+        </optgroup>
+        <optgroup label="Pitchers">
+          <option value="sp">Starting Pitchers (SP)</option>
+          <option value="rp">Relief Pitchers (RP)</option>
+        </optgroup>
+      </select>
+    </div>
+    
+    <div class="control-group">
+      <label for="era">Era</label>
+      <select id="era">
+        <option value="1901">1901 — Full History</option>
+        <option value="1961">1961 — First Expansion</option>
+        <option value="1969">1969 — Divisional Era</option>
+        <option value="1977">1977 — SEA/TOR Join</option>
+        <option value="1993">1993 — COL/MIA Join</option>
+        <option value="1998">1998 — ARI/TBR (30 Teams)</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="war-source">WAR Source</label>
+      <select id="war-source">
+        <option value="br">Baseball-Reference (bWAR)</option>
+        <option value="fg">FanGraphs (fWAR)</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="player-search">Player</label>
+      <div class="search-box">
+        <input type="text" id="player-search" placeholder="Find a player…" autocomplete="off" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="player-results">
+        <ul class="player-results" id="player-results" role="listbox" aria-label="Players of this chart" hidden></ul>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="checkbox-group">
+        <input type="checkbox" id="awards">
+        <label for="awards">Awards</label>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="checkbox-group">
+        <input type="checkbox" id="postseason">
+        <label for="postseason">Postseason</label>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="checkbox-group">
+        <input type="checkbox" id="labels" checked>
+        <label for="labels" title="The top players' name labels. Switch them off to see every line and marker with nothing over it.">Names</label>
+      </div>
+    </div>
+    
+    <span class="spacer"></span>
+    <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
+    <button class="reset-btn" id="share-link" title="Copy shareable link">Copy link</button>
+  </div>
+
+  <div class="plot-container">
+    <div class="plot-header">
+      <div class="zoom-hint">Scroll to pan · ⌘/Ctrl+scroll to zoom · Click a team to see its breakdown</div>
+    </div>
+    <div class="legend-pin" id="legend-pin" hidden></div>
+    <div class="image-wrapper" id="image-wrapper">
+      <div class="panzoom-container" id="panzoom-container">
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style is:inline>.plot-message { display: none; }</style><img src={`plots/all_1901.svg?v=${stamp}`} alt="Cumulative WAR by franchise, all players, 1901 to the present" style="width:100%; display:block;"></noscript></div>
+      </div>
+      <div class="team-tooltip" id="team-tooltip"></div>
+    </div>
+    <div class="era-info" id="era-info"></div>
+  </div>
+
+  <footer>
+    Data: <a href="https://www.baseball-reference.com/data/" target="_blank">Baseball Reference WAR</a> ·
+    <a href="https://www.fangraphs.com/leaders/major-league" target="_blank">FanGraphs WAR</a> ·
+    Position data: <a href="https://cran.r-project.org/package=Lahman" target="_blank">Lahman Database</a> ·
+    <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">Source Code</a>
+  </footer>
+  </div>
+  <script is:inline set:html={stamped(script)}></script>
+</Layout>

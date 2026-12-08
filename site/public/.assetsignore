@@ -1,0 +1,7 @@
+# Never uploaded as static assets, even if a copy lands in dist/: the charts are served from
+# the R2 bucket (src/worker.ts), and a file here would be answered instead of the bucket's.
+plots/
+plots_fg/
+team_breakdowns/
+team_breakdowns_fg/
+build/

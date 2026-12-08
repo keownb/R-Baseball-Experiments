@@ -1,0 +1,230 @@
+---
+// Team Position Breakdown. Intro and "About this view" fold: src/content/pages/team_breakdown.md.
+// The script is src/scripts/team_breakdown.js, put into the page as it is.
+import Layout from '../layouts/Layout.astro';
+import { stamp, stamped } from '../lib/build';
+import { pageText } from '../lib/texts';
+import script from '../scripts/team_breakdown.js?raw';
+
+const { text, Content } = await pageText('team_breakdown');
+if (!text.data.intro) throw new Error('src/content/pages/team_breakdown.md needs an intro');
+---
+<Layout
+  title="Team Position Breakdown — MLB WAR"
+  description="Per-team position-by-position WAR breakdown. Compare careers across all 9 positions with z-score analysis."
+  path="team_breakdown"
+  image="team_breakdowns/SEA_linear_const.png"
+>
+  <script is:inline src="vendor/panzoom-4.5.1.min.js" slot="head-scripts"></script>
+  <style is:inline slot="head">
+    footer {
+      /* with the About fold gone from under the chart: room enough under the frame (85vh) for the
+         page to scroll until the frame's top reaches the top of the window */
+      min-height: calc(15vh - 20px);
+    }
+    /* the four switches stay together: where the row is too short for all of them they go to
+       the next line as one group, not two and two */
+    .controls .switches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+    /* previous / next team beside the Team menu */
+    .step-btn { padding: 5px 9px; }
+    /* The chart bar: Find a player, the position pills, Reset Zoom and Copy link, in the line
+       over the frame (beside the hint). It sticks to the top of the window with the pinned
+       legend and moves under it when that is shown, so all stay in reach while the chart is read */
+    .chart-bar {
+      position: sticky;
+      top: 0;
+      z-index: 7;
+      display: flex;
+      align-items: center;
+      gap: 4px 12px;
+      width: fit-content;
+      max-width: 100%;
+      box-sizing: border-box;
+      min-height: 28px;
+      margin: -31px 0 3px;
+      padding: 2px 4px 2px 8px;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+    }
+    .chart-bar:has(.player-results:not([hidden])) { z-index: 41; }   /* while the list of matches is open it lies over the tooltip, as it did in the controls row */
+    .chart-bar #player-search { font-size: 13px; width: 180px; padding: 1px 7px; height: 22px; box-sizing: border-box; }
+    /* Position pills: one per panel of the chart, in the chart bar */
+    .pos-pills { display: flex; gap: 4px; height: 22px; }
+    .pos-pills[hidden] { display: none; }
+    .pill {
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      min-width: 30px;
+      padding: 0 7px;
+      background: var(--surface);
+      color: var(--ink);
+      border: 1px solid transparent;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    .pill:hover { border-color: var(--accent); color: var(--accent); }
+    .pill[aria-current="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+    /* Reset Zoom and Copy link, after the pills, as small as they are */
+    .bar-buttons { display: flex; gap: 4px; margin-left: 6px; }
+    .chart-bar .reset-btn { font-size: 12px; height: 22px; padding: 0 8px; box-sizing: border-box; white-space: nowrap; }
+    @media (max-width: 1140px) { .chart-bar { margin-top: 0; flex-wrap: wrap; } }       /* no room beside the hint: a line of its own */
+    /* the Gap-Year Names switch (the other layers' rules are in the shared stylesheet) */
+    .hide-names .lyr-names { display: none; }
+  </style>
+  <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
+  <div class="page-wide">
+  <header class="masthead">
+    <h1><a href="./">MLB Franchise WAR</a> <span class="page-name">· Team Breakdown</span></h1>
+    <nav><a href="./">Home</a><a href="about">About</a><a href="changelog">AI Changelog</a><a href="war_explorer" id="nav-explorer">← Grid Explorer</a></nav>
+  </header>
+  <p class="intro-plain" id="view-intro">
+    {text.data.intro}
+  </p>
+  <details class="how-to" id="about-view">
+    <summary>About this view</summary>
+    <Content />
+  </details>
+  <div class="controls">
+    <div class="control-group">
+      <label for="team">Team</label>
+      <button class="reset-btn step-btn" id="team-prev" type="button" aria-label="Previous team" title="Previous team">←</button>
+      <select id="team">
+        <optgroup label="AL East">
+          <option value="BAL">Baltimore Orioles</option>
+          <option value="BOS">Boston Red Sox</option>
+          <option value="NYY">New York Yankees</option>
+          <option value="TBR">Tampa Bay Rays</option>
+          <option value="TOR">Toronto Blue Jays</option>
+        </optgroup>
+        <optgroup label="AL Central">
+          <option value="CHW">Chicago White Sox</option>
+          <option value="CLE">Cleveland Guardians</option>
+          <option value="DET">Detroit Tigers</option>
+          <option value="KCR">Kansas City Royals</option>
+          <option value="MIN">Minnesota Twins</option>
+        </optgroup>
+        <optgroup label="AL West">
+          <option value="HOU">Houston Astros</option>
+          <option value="LAA">Los Angeles Angels</option>
+          <option value="OAK">Oakland Athletics</option>
+          <option value="SEA" selected>Seattle Mariners</option>
+          <option value="TEX">Texas Rangers</option>
+        </optgroup>
+        <optgroup label="NL East">
+          <option value="ATL">Atlanta Braves</option>
+          <option value="MIA">Miami Marlins</option>
+          <option value="NYM">New York Mets</option>
+          <option value="PHI">Philadelphia Phillies</option>
+          <option value="WSN">Washington Nationals</option>
+        </optgroup>
+        <optgroup label="NL Central">
+          <option value="CHC">Chicago Cubs</option>
+          <option value="CIN">Cincinnati Reds</option>
+          <option value="MIL">Milwaukee Brewers</option>
+          <option value="PIT">Pittsburgh Pirates</option>
+          <option value="STL">St. Louis Cardinals</option>
+        </optgroup>
+        <optgroup label="NL West">
+          <option value="ARI">Arizona Diamondbacks</option>
+          <option value="COL">Colorado Rockies</option>
+          <option value="LAD">Los Angeles Dodgers</option>
+          <option value="SDP">San Diego Padres</option>
+          <option value="SFG">San Francisco Giants</option>
+        </optgroup>
+      </select>
+      <button class="reset-btn step-btn" id="team-next" type="button" aria-label="Next team" title="Next team">→</button>
+      <button class="reset-btn" id="team-random" type="button" title="Show a team picked at random">Random</button>
+    </div>
+
+    <div class="control-group">
+      <label for="scale">Scale</label>
+      <select id="scale">
+        <option value="linear">Linear</option>
+        <option value="log">Log</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="line-width">Line Width</label>
+      <select id="line-width">
+        <option value="const">Constant</option>
+        <option value="zscore">Z-Score</option>
+      </select>
+    </div>
+
+    <div class="control-group">
+      <label for="war-source">WAR Source</label>
+      <select id="war-source">
+        <option value="br">Baseball-Reference (bWAR)</option>
+        <option value="fg">FanGraphs (fWAR)</option>
+      </select>
+    </div>
+
+    <div class="switches">
+    <div class="control-group">
+      <div class="checkbox-group">
+        <input type="checkbox" id="awards">
+        <label for="awards">Awards</label>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="checkbox-group">
+        <input type="checkbox" id="postseason">
+        <label for="postseason">Postseason</label>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="checkbox-group">
+        <input type="checkbox" id="names" checked>
+        <label for="names" title="Names of the best players of gap years (the thinner lines in the team's second colour)">Gap-Year Names</label>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <div class="checkbox-group">
+        <input type="checkbox" id="labels" checked>
+        <label for="labels" title="The top players' name labels. Switch them off to see every line and marker with nothing over it.">Top-Player Names</label>
+      </div>
+    </div>
+    </div>
+  </div>
+
+  <div class="plot-container">
+    <div class="plot-header">
+      <div class="zoom-hint">Scroll to pan · ⌘/Ctrl+scroll to zoom · Drag to pan</div>
+    </div>
+    <div class="chart-bar" id="chart-bar">
+      <div class="control-group">
+        <label for="player-search">Player</label>
+        <div class="search-box">
+          <input type="text" id="player-search" placeholder="Find a player…" autocomplete="off" spellcheck="false"
+                 role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="player-results">
+          <ul class="player-results" id="player-results" role="listbox" aria-label="Players of this chart" hidden></ul>
+        </div>
+      </div>
+      <nav class="pos-pills" id="pos-pills" aria-label="Jump to a position" hidden></nav>
+      <span class="bar-buttons">
+        <button class="reset-btn" id="reset-zoom">Reset Zoom</button>
+        <button class="reset-btn" id="share-link" title="Copy shareable link">Copy link</button>
+      </span>
+    </div>
+    <div class="legend-pin" id="legend-pin" hidden></div>
+    <div class="image-wrapper" id="image-wrapper">
+      <div class="panzoom-container" id="panzoom-container">
+        <div id="plot-holder"><p class="plot-message">Loading chart…</p><noscript><style is:inline>.plot-message { display: none; }</style><img src={`team_breakdowns/SEA_linear_const.svg?v=${stamp}`} alt="Seattle Mariners, cumulative WAR by position" style="width:100%; display:block;"></noscript></div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Data: <a href="https://www.baseball-reference.com/data/" target="_blank">Baseball Reference WAR</a> ·
+    <a href="https://www.fangraphs.com/leaders/major-league" target="_blank">FanGraphs WAR</a> ·
+    Position data: <a href="https://cran.r-project.org/package=Lahman" target="_blank">Lahman Database</a> ·
+    <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">Source Code</a>
+  </footer>
+  </div>
+  <script is:inline set:html={stamped(script)}></script>
+</Layout>

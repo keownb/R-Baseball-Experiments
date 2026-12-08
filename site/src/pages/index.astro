@@ -1,0 +1,104 @@
+---
+// Home page. The markup is the live page's; the one addition is the Blog link in the header.
+import Layout from '../layouts/Layout.astro';
+---
+<Layout
+  title="MLB Franchise WAR Visualizations"
+  description="Interactive cumulative WAR trajectories for every MLB franchise, 1901–present. Explore careers by position, era, and team."
+  path=""
+  image="plots/all_1901.png"
+>
+  <style is:inline slot="head">
+    .previews {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 40px;
+      padding: 28px 0 8px;
+    }
+    .preview a.shot {
+      display: block;
+      border: 1px solid var(--rule);
+      background: var(--surface);
+      height: max(320px, calc(100vh - 400px));   /* the previews reach about to the fold */
+      overflow: hidden;
+    }
+    .preview img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top left;
+      display: block;
+    }
+    .preview h2 {
+      font-family: var(--serif);
+      font-size: 1.3rem;
+      margin: 12px 0 4px;
+    }
+    .preview h2 a { color: var(--ink); }
+    .preview h2 a:hover { color: var(--accent); }
+    .preview p { color: var(--muted); font-size: 0.95rem; line-height: 1.6; }
+    @media (max-width: 720px) {
+      .previews { grid-template-columns: 1fr; }
+      .preview a.shot { height: auto; aspect-ratio: 16 / 10; }
+      .lede-head h1 { font-size: 1.9rem; }
+      .page-text { padding: 0 16px; }
+    }
+  </style>
+  <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
+
+  <div class="page-text">
+    <header class="lede-head">
+      <h1>MLB Franchise WAR</h1>
+      <p class="subtitle">Cumulative career WAR trajectories for every MLB franchise, 1901–present</p>
+      <p class="tagline">
+        Interactive visualizations of the best careers in each franchise's history.
+        See who dominated, when teams peaked, and how positions compare across eras.
+      </p>
+      <nav>
+        <a href="war_explorer">30-Team Grid Explorer</a>
+        <a href="team_breakdown">Team Position Breakdown</a>
+        <a href="about">About &amp; methodology</a>
+        <a href="blog">Blog</a>
+      </nav>
+    </header>
+
+    <div class="previews">
+      <figure class="preview">
+        <a class="shot" href="war_explorer">
+          <img src="plots/all_1901.png" alt="30-team franchise WAR grid preview" loading="lazy">
+        </a>
+        <figcaption>
+          <h2><a href="war_explorer">30-Team Grid Explorer</a></h2>
+          <p>
+            All 30 franchises side by side. Filter by position and era, and toggle
+            award markers and postseason indicators. Toggle between
+            Baseball-Reference and FanGraphs WAR.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure class="preview">
+        <a class="shot" href="team_breakdown">
+          <img src="team_breakdowns/SEA_linear_const.png" alt="Team position breakdown preview" loading="lazy">
+        </a>
+        <figcaption>
+          <h2><a href="team_breakdown">Team Position Breakdown</a></h2>
+          <p>
+            Dive into a single franchise — one panel per position. Compare how a
+            team built value at C, 1B, 2B, SS, 3B, OF, SP, RP, and DH across its history.
+          </p>
+        </figcaption>
+      </figure>
+    </div>
+
+    <footer>
+      <a href="about">About &amp; Methodology</a>
+      &nbsp;·&nbsp;
+      <a href="changelog">AI Changelog</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">Source on GitHub</a>
+      &nbsp;·&nbsp;
+      <a href="mailto:keownb+baseball@gmail.com">Feedback</a>
+    </footer>
+  </div>
+</Layout>

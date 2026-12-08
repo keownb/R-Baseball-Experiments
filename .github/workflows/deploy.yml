@@ -1,0 +1,61 @@
+name: Deploy
+# Builds the site in site/ (Astro) and deploys it to Cloudflare Workers: pull requests go to
+# the staging Worker, pushes to master go to production (baseball.bricekeown.net). Both use
+# the Cloudflare secrets held in the `production` GitHub environment.
+# The charts are not part of this: they live in the R2 bucket and are put there by build.sh.
+#
+# Until the cutover commit this file deploys pull requests to staging ONLY: production is
+# still deployed by build.sh from docs/. The cutover commit adds the two production triggers
+# (push to master, workflow_dispatch).
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  # One group per pull request, so simultaneous PRs don't cancel each other's checks.
+  group: deploy-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'production' }}
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    # This repository is public. A pull request from a fork must never deploy or come near
+    # the secrets, so the job runs only for pull requests from this repository's own branches.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      STAGING: ${{ github.event_name == 'pull_request' }}
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      # Actions are pinned to commit SHAs so a hijacked tag cannot read the
+      # token. Bump deliberately: comment shows the tag each SHA came from.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      # GitHub withholds secrets from Dependabot PRs, so they can't deploy to
+      # staging; their check is the build above.
+      - if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: cloudflare/wrangler-action@ebbaa1584979971c8614a24965b4405ff95890e0 # v4.0.0
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: site
+          command: ${{ env.STAGING == 'true' && 'deploy --env staging' || 'deploy' }}
+      - name: Comment staging URL
+        if: env.STAGING == 'true' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: "Staging deploy of ${{ github.event.pull_request.head.sha }}: https://baseball-staging.keownb.workers.dev"
+        run: |
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --edit-last --body "$BODY" \
+            || gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "$BODY"

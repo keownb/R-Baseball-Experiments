@@ -1,0 +1,16 @@
+---
+// One post on its own page: /blog/<name>/.
+import BlogPage from '../../../components/BlogPage.astro';
+import Post from '../../../components/Post.astro';
+import { publishedPosts } from '../../../lib/posts';
+
+export async function getStaticPaths() {
+  const posts = await publishedPosts();
+  return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+---
+<BlogPage title={`${post.data.title} — MLB Franchise WAR`} description={post.data.summary} path={`blog/${post.id}/`}>
+  <Post post={post} standalone />
+</BlogPage>

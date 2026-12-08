@@ -1,0 +1,13 @@
+---
+// The blog's feed: every post in full, newest first.  The posts are src/content/blog/**/*.md.
+// PLACEHOLDER (the owner's to word): the line shown while there is no post.
+import BlogPage from '../components/BlogPage.astro';
+import Post from '../components/Post.astro';
+import { publishedPosts } from '../lib/posts';
+
+const posts = await publishedPosts();
+---
+<BlogPage title="Blog — MLB Franchise WAR" path="blog">
+  {posts.length === 0 && <p class="no-posts">No entries yet.</p>}
+  {posts.map((post) => <Post post={post} />)}
+</BlogPage>

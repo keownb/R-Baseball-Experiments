@@ -1,0 +1,50 @@
+---
+// The frame of the blog pages: the feed at /blog and each post at /blog/<name>/.
+// These pages sit at two depths, so their links start at the site's root.
+// PLACEHOLDERS (the owner's to word and to style): the name "Blog", the "RSS" link, the rules below.
+import Layout from '../layouts/Layout.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  path: string;
+}
+const { title, description, path } = Astro.props;
+---
+<Layout title={title} description={description} path={path}>
+  <Fragment slot="head">
+    <link rel="alternate" type="application/rss+xml" title="Blog — MLB Franchise WAR" href="/blog/rss.xml">
+    <style is:inline>
+      .page-text { max-width: 1600px; margin: 0 auto; padding: 0 32px; }
+      .post { padding: 28px 0; border-bottom: 1px solid var(--rule); }
+      .post-title { font-family: var(--serif); font-size: 1.45rem; font-weight: 700; line-height: 1.3; margin-bottom: 4px; }
+      .post-title a { color: var(--ink); }
+      .post .date { color: var(--muted); font-size: 0.85rem; margin-bottom: 14px; }
+      .post-body p { line-height: 1.7; margin-bottom: 12px; }
+      .post-body h2, .post-body h3 { font-size: 1.05rem; margin: 20px 0 8px; }
+      .post-body ul, .post-body ol { margin: 0 0 12px 22px; line-height: 1.7; }
+      .post-body img { max-width: 100%; height: auto; }
+      .no-posts { padding: 28px 0; color: var(--muted); }
+      footer { border-top: 0; margin-top: 0; }
+      @media (max-width: 720px) { .page-text { padding: 0 16px; } }
+    </style>
+  </Fragment>
+  <div class="page-text">
+    <header class="masthead">
+      <h1><a href="/">MLB Franchise WAR</a> <span class="page-name">· Blog</span></h1>
+      <nav><a href="/">Home</a><a href="/blog">Blog</a><a href="/war_explorer">Grid Explorer</a><a href="/team_breakdown">Team Breakdown</a><a href="/about">About</a><a href="/blog/rss.xml">RSS</a></nav>
+    </header>
+
+    <slot />
+
+    <footer>
+      <a href="/about">About &amp; Methodology</a>
+      &nbsp;·&nbsp;
+      <a href="/changelog">AI Changelog</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">Source on GitHub</a>
+      &nbsp;·&nbsp;
+      <a href="mailto:keownb+baseball@gmail.com">Feedback</a>
+    </footer>
+  </div>
+</Layout>

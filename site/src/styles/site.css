@@ -1,0 +1,258 @@
+/* Shared page styles (the same block in index, war_explorer, team_breakdown, about, changelog). */
+:root {
+  --page: #f7f6f2;
+  --surface: #ffffff;
+  --ink: #1c1c1e;
+  --muted: #636366;
+  --rule: #dedcd4;
+  --accent: #1d3557;              /* the one accent */
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --serif: Charter, 'Bitstream Charter', 'Sitka Text', Cambria, Georgia, serif;
+  --measure: 65ch;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: var(--sans);
+  background: var(--page);
+  color: var(--ink);
+  min-height: 100vh;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+p, li { max-width: var(--measure); }
+
+/* quiet narrow-screen note, replaces the yellow banners */
+.narrow-note {
+  display: none;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+@media (max-width: 720px) { .narrow-note { display: block; } }
+
+/* slim masthead used on the chart pages */
+.masthead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  padding: 14px 0 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.masthead h1 {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.45rem;
+  letter-spacing: -0.005em;
+}
+.masthead h1 a { color: var(--ink); }
+.masthead h1 .page-name { font-weight: 400; color: var(--muted); }
+.masthead nav { font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+
+footer {
+  margin-top: 32px;
+  padding: 16px 0 24px;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---- chart pages ---- */
+.page-wide { padding: 0 24px; max-width: 2400px; margin: 0 auto; }
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px 22px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.control-group { display: flex; align-items: center; gap: 8px; }
+.control-group > label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+select {
+  font: inherit;
+  font-size: 14px;
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+select:hover, select:focus { border-color: var(--accent); outline: none; }
+.checkbox-group { display: flex; align-items: center; gap: 6px; }
+.checkbox-group input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
+.checkbox-group label { font-size: 14px; color: var(--ink); cursor: pointer; }
+.controls .spacer { flex: 1 1 auto; }
+.reset-btn {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 12px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.reset-btn:hover { border-color: var(--accent); color: var(--accent); }
+/* Find a player: the box in the controls row and its list of matches */
+.search-box { position: relative; }
+#player-search {
+  font: inherit;
+  font-size: 14px;
+  width: 190px;
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+}
+#player-search:hover, #player-search:focus { border-color: var(--accent); outline: none; }
+.player-results {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  z-index: 40;
+  min-width: 100%;
+  margin: 0;
+  padding: 2px 0;
+  list-style: none;
+  white-space: nowrap;
+  font-size: 14px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  box-shadow: 0 2px 8px rgba(28, 28, 30, 0.12);
+}
+.player-results[hidden] { display: none; }
+.player-results li { padding: 5px 10px; cursor: pointer; }
+.player-results li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.player-results .opt-meta { color: var(--muted); font-size: 13px; }
+.player-results li.none { color: var(--muted); cursor: default; }
+
+.plot-header {                  /* a slim line over the chart: the hint only (the chart carries its own title) */
+  display: flex;
+  justify-content: flex-end;
+  padding: 6px 0;
+}
+.zoom-hint { font-size: 13px; color: var(--muted); }
+.image-wrapper {
+  width: 100%;
+  height: 85vh;
+  overflow: hidden;
+  cursor: grab;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  position: relative;
+}
+.image-wrapper:active { cursor: grabbing; }
+.legend-pin {                   /* the chart's legend row again, shown when the chart's own row is out of sight: it sticks to the top of the window */
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  opacity: 0;                   /* hidden while the chart's own legend row is in sight (updateLegendPin) */
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+.legend-pin.is-shown { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .legend-pin { transition: none; } }
+.legend-pin svg { width: 100%; height: auto; display: block; }
+.panzoom-container svg { width: 100%; height: auto; display: block; }
+.plot-message {
+  color: var(--muted);
+  background: var(--surface);
+  padding: 60px 20px;
+  text-align: center;
+  font-size: 14px;
+  min-height: 100vh;   /* as tall as the frame: see the live page's note on Panzoom */
+  max-width: none;
+}
+.team-tooltip {
+  position: absolute;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 20;
+  white-space: nowrap;
+  display: none;
+}
+.era-info { font-size: 13px; color: var(--muted); padding: 8px 0 0; max-width: var(--measure); }
+
+details.how-to {
+  padding: 2px 0 10px;
+  max-width: var(--measure);
+}
+details.how-to summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent);
+}
+details.how-to p { margin-top: 12px; font-size: 15px; line-height: 1.6; }
+.intro-plain { padding: 12px 0 4px; font-size: 15px; line-height: 1.6; max-width: var(--measure); }
+
+/* ---- text pages (index, about) ---- */
+.page-text { max-width: 1600px; margin: 0 auto; padding: 0 32px; }
+.lede-head { padding: 48px 0 20px; border-bottom: 1px solid var(--rule); }
+.lede-head h1 {
+  font-family: var(--serif);
+  font-size: 2.6rem;
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.lede-head .subtitle { color: var(--muted); font-size: 1.1rem; margin-top: 6px; }
+.lede-head .tagline { margin-top: 14px; font-size: 1rem; line-height: 1.65; }
+.lede-head nav { margin-top: 14px; font-size: 14px; display: flex; gap: 18px; flex-wrap: wrap; }
+
+/* Each chart is one SVG with every overlay drawn in it as a group of its own;
+   the checkboxes show and hide the groups (see README, "Switchable layers"). */
+.hide-awards .lyr-awards,
+.hide-postseason .lyr-postseason,
+.hide-labels .lyr-labels,
+.hide-awards .lgd-awards,
+.hide-postseason .lgd-postseason { display: none; }
+@media (max-width: 720px) { .page-wide { padding: 0 12px; } }
+
+/* Hover names and player links (see the script): the invisible wide hit targets over
+   the player lines, the highlighted line, the names as links, and the player tooltip */
+svg .hit-layer .hit { stroke: transparent !important; fill: none !important; stroke-width: var(--hitw, 4px) !important; pointer-events: stroke; cursor: pointer; }
+svg .lyr-awards, svg .lyr-postseason, svg .hl-layer, svg rect { pointer-events: none; }
+svg a.plink { cursor: pointer; }
+svg a.plink:hover text { text-decoration: underline; }
+.player-tip {
+  position: absolute;
+  display: none;
+  z-index: 30;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--accent);
+  padding: 6px 10px 7px;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px rgba(28, 28, 30, 0.12);
+}
+.player-tip .tip-name { display: block; color: var(--accent); font-weight: 700; font-size: 14px; margin-top: 2px; }
+.player-tip .tip-name:hover { text-decoration: underline; }
+.player-tip .tip-meta { color: var(--muted); }
+.player-tip .tip-dup { font-size: 12px; font-weight: 600; color: var(--ink); }
+.player-tip .tip-site { margin-top: 4px; font-size: 11px; color: var(--muted); }

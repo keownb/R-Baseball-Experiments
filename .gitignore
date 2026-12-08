@@ -63,3 +63,9 @@ docs/team_breakdowns_fg/
 # build.sh staging area, logs, and per-build render manifests (docs/build.json is versioned)
 build/
 docs/build/
+
+# The Astro site in site/: installed packages, the built pages, Astro's and wrangler's caches
+site/node_modules/
+site/dist/
+site/.astro/
+site/.wrangler/

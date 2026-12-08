@@ -1,0 +1,52 @@
+---
+// About page. Its text is src/content/pages/about.md; heading, links and footer are here.
+import Layout from '../layouts/Layout.astro';
+import { pageText } from '../lib/texts';
+
+const { Content } = await pageText('about');
+---
+<Layout
+  title="About — MLB Franchise WAR Visualizations"
+  description="Methodology, data sources, and technical details behind the MLB Franchise WAR visualizations."
+  path="about"
+  image="plots/all_1901.png"
+>
+  <style is:inline slot="head">
+    .section { padding: 28px 0; border-bottom: 1px solid var(--rule); }
+    .section h2 { font-family: var(--serif); font-size: 1.45rem; font-weight: 700; margin-bottom: 12px; }
+    .section p { line-height: 1.7; margin-bottom: 12px; }
+    .section p:last-child { margin-bottom: 0; }
+    .section ul { margin: 8px 0 0 22px; line-height: 1.7; }
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 65ch)); gap: 40px; padding: 28px 0; border-bottom: 1px solid var(--rule); }
+    .card { color: var(--ink); text-decoration: none; display: block; }
+    .card:hover { text-decoration: none; }
+    .card h3 { font-family: var(--serif); font-size: 1.25rem; color: var(--accent); margin-bottom: 6px; }
+    .card:hover h3 { text-decoration: underline; }
+    .card p { color: var(--muted); line-height: 1.6; font-size: 0.95rem; }
+    .card .arrow { display: inline-block; margin-top: 10px; color: var(--accent); font-weight: 600; font-size: 0.9rem; }
+    footer { border-top: 0; margin-top: 0; }
+    @media (max-width: 720px) { .cards { grid-template-columns: 1fr; } .lede-head h1 { font-size: 1.9rem; } .page-text { padding: 0 16px; } }
+  </style>
+  <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
+
+  <div class="page-text">
+    <header class="lede-head">
+      <h1>About This Project</h1>
+      <p class="subtitle">Methodology, data sources, and background</p>
+      <nav>
+        <a href="./">Home</a>
+        <a href="war_explorer">30-Team Grid Explorer</a>
+        <a href="team_breakdown">Single-Team Position Breakdown</a>
+        <a href="changelog">AI Changelog</a>
+      </nav>
+    </header>
+
+    <Content />
+
+    <footer>
+      <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">View Source on GitHub</a>
+      &nbsp;|&nbsp;
+      <a href="mailto:keownb+baseball@gmail.com">Send Feedback</a>
+    </footer>
+  </div>
+</Layout>
