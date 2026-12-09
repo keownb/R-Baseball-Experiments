@@ -4,36 +4,61 @@
 
 I had the idea for this project in 2019 while playing around with FanGraphs'
 [Cumulative WAR by Age](https://www.fangraphs.com/leaders/war-graphs?players=4772&wg=2)
-charts. I was comparing charts for good Mariners at different positions across the team's
-history, and thought that being able to graph them "in time" would be an interesting
-storytelling visualization. There's no particular *analytical* value to these, but you
-can see the peaks and troughs in a franchise's history, and there are occasional surprises
-and interesting players that you'll find looking through the graphs.
+charts. I was comparing charts for good Mariners at different positions across the team's history, and thought that graphing them "in time" would be an interesting storytelling visualization. There's no particular *analytical* question behind the idea, but I thought it would be a fun and unique view of the peaks and troughs in a franchise's history, and make for some interesting broad comparisons among teams.
 
-I got partway into the project in 2020 before being derailed by life, as well as my own lack
-of R skills. Luckily Copilot is good at R, and I finished my initial vision in a couple
-weekends of work in 2026.
+I got partway into the project in 2020 before being derailed, partially by life but primarily by my own lack of R and programming skills. Here's an [extant graph](https://github.com/keownb/R-Baseball-Experiments/blob/master/All30since1960_labels.png) from that attempt; the basic idea worked and had promise, but my R skills were lacking and soon the ratio of frustration to progress became unsustainable. Luckily, AI is good at R, and I finished my initial vision to my satisfaction in a couple weekends of work in early 2026. In November 2026, I did another round of fit and finish and consider this a 1.0 product.
+
+As expected, there's no deep insight unlocked, but the charts are fun to look around in. Some things I've noticed:
+
+- You can really see how scarce consistent WAR is at some positions by looking at the [Catcher graph in the expansion era](https://baseball.bricekeown.net/war_explorer?pos=c&era=1961).
+- The Miami [World Series teams](https://baseball.bricekeown.net/team_breakdown?team=MIA&width=zscore&war=fg&postseason=1) were incredibly thin.
+- The team pages are always going to be most interesting to fans of that team, but I've been reminded of random things looking through these. Felix wasn't an All-Star in his [Cy Young season](https://baseball.bricekeown.net/team_breakdown?team=SEA&width=zscore&war=fg&awards=1&view=2.22554_0.63299_0.82001_-12). Roger Clemens [put up 19 fWAR](https://baseball.bricekeown.net/team_breakdown?team=TOR&width=zscore&war=fg&awards=1&player=815&view=1_0.5_0.78284) in 2 seasons with TOR between NYY and BOS.
+
+
 
 </div>
 
 <div class="section">
 
-## Reading the Charts
+## How to Read / Methodology
 
-These visualizations chart **cumulative WAR (Wins Above Replacement)** over time
+**Cumulative WAR (Wins Above Replacement):** These visualizations chart cumulative WAR over time
 for the top players at each MLB franchise. Each line traces a player's career value as it
 accumulates season by season — steeper lines mean peak performance years, flat sections mean
 missed time or replacement-level play. The higher a line ends, the more total value that player
 delivered to that franchise. Of course this necessarily de-emphasizes the contributions of
-players who moved between teams frequently, or perhaps had one or two standout seasons.
+players who moved between teams frequently, or only had one or two standout seasons.
 That is by design.
 
+When a player is traded mid-season, their WAR is allocated to each franchise
+separately, and cumulative WAR is tracked independently per franchise.
+
+**Position Designation:**
+
+Each non-pitching player is assigned a primary position *for each franchise*, based on where
+they played the most games for that team: Alex Rodriguez is a shortstop for the Mariners
+and Rangers and a third baseman for the Yankees. (A player who never took the field for
+a team, a DH or pinch-hitter there, keeps the position he played most in his career.)
+
+Outfield positions (LF, CF, RF) are consolidated into OF.
+
+Pitchers are classified as SP or RP based on whether games started exceed
+50% of total games *for that franchise*, and a pitcher's own hitting WAR counts
+toward his line. This rule leads to some slightly unexpected outcomes: Derek Lowe and David Wells are relief pitchers for BOS and TOR respectively, with inflated z-scores for the seasons they were really starting. Switching to an innings pitched rule moves Eric Gagne to a starting pitcher with LAD. I haven't found a clean rule that puts every pitcher where you'd expect them, but open to good ideas here.
+
+In team breakdowns, DH is assigned per-franchise (a player counts as
+a DH for a team if more than a third of his games there, DH and fielding combined,
+were at DH); the grid has no DH view and keeps those players at their fielding position.
+Two-way players are split by what they did: in the team breakdowns a player's batting
+WAR goes on his position's panel (DH for Ohtani) and his pitching WAR on the SP/RP
+panels, while the grid's All Players view adds the two together.
+
 **Seasons on the year axis:** each season is drawn as a rise centred on its
-year, from half a year before the year's tick mark to half a year after it (the way a bar
-chart centres the 2010 bar on 2010). A line therefore starts half a year before a
+year, from half a year before the year's tick mark to half a year after it. A line therefore starts half a year "before" a
 player's first season with the franchise, at zero (or, in a view that begins later, at the
 WAR he already had), and ends half a year after his last. An award marker or postseason
-line sits on the tick, in the middle of the season it belongs to.
+line sits on the tick, in the middle of the season it belongs to. This is ultimately a compromise. If we just plot WAR per season on the year marker and connect the dots, single seasons have no slope. If we start seasons at the previous year, or end them at the next year, it looks like players were present for seasons they weren't. I experimented with drawing the segment from April to October, but this produces very ugly stair stepping and is harder to read.
+
 On the grid, a thin dotted line carries a player's total across seasons in which he did
 not play for the franchise (another team, military service, a year lost to injury), and
 his line picks up again at the start of the season he came back. On the team breakdowns
@@ -47,13 +72,8 @@ with a 3-year rolling average to reduce year-to-year noise (a neighbouring seaso
 different length, such as the 60-game 2020 season, is first scaled to the same number of
 games); the standard deviation is left
 unsmoothed to preserve actual within-year variance. The width represents how many standard
-deviations above the mean a player's season was. Thicker lines = more dominant seasons
-compared to peers at the same position. A season with no pool of its own (a team's
-designated hitter in his years there before 1973, when he played the field) is compared
-with the nearest season that has one.
-On the team pages the widths are on one scale for the whole site: a season at a given
-number of standard deviations is as wide on every club's chart. A season at or below the
-average is drawn at the thinnest width, and one at +4σ or more at the widest.
+deviations above the mean a player's season was. Thicker lines mean more dominant seasons
+compared to peers at the same position. A season with no pool of its own (a player that winds up on the DH graph based on total games played but was in the field before the DH existed) is compared with the nearest season that has one.
 
 **Overlay Markers:** Award markers can be toggled on top of the WAR lines.
 **♦ Diamonds** mark MVP awards, **▲ triangles** mark Cy Young
@@ -61,9 +81,7 @@ Awards, and **● dots** mark All-Star selections. Postseason overlays add
 a vertical line at each season the franchise won at least one postseason series, styled
 by the biggest one it won (World Series, pennant/LCS, Division Series, Wild Card). A
 pennant from before the LCS era (pre-1969) counts even when the World Series was lost;
-a club that lost its first series gets no line. Every chart carries both overlays, and
-the Awards and Postseason switches show and hide them in place: nothing reloads and
-the zoom stays where it is. The legend above the chart follows the switches.
+a club that lost its first series gets no line.
 
 **Best in gap years:** on the team breakdowns, a thinner line in the team's
 second colour marks the best player of a stretch of two or more seasons in which none of
@@ -119,43 +137,17 @@ appearances, All-Star selections, MVP/Cy Young awards, and completed postseason 
 are filled in from the
 <a href="https://statsapi.mlb.com/" target="_blank">MLB Stats API</a>,
 so the charts run through the most recent regular season.
-The Athletics (Sacramento from 2025) remain under the OAK code throughout.
+
 
 </div>
 
 <div class="section">
 
-## Methodology and Caveats
-
-Each visualization shows the **top 5 players** per franchise (grid view)
-or per position (team breakdown). Players must have at least 2 seasons with a franchise
-to qualify. When a player is traded mid-season, their WAR is allocated to each franchise
-separately, and cumulative WAR is tracked independently per franchise.
-
-Each player is assigned a primary position *for each franchise*, based on where
-they played the most games for that team: Alex Rodriguez is a shortstop for the Mariners
-and Rangers and a third baseman for the Yankees. (A player who never took the field for
-a team, a DH or pinch-hitter there, keeps the position he played most in his career.)
-Outfield positions (LF, CF, RF) are consolidated into OF.
-Pitchers are classified as SP or RP based on whether games started exceed
-50% of total games *for that franchise*, and a pitcher's own hitting counts
-toward his line. In team breakdowns, DH is assigned per-franchise (a player counts as
-a DH for a team if more than a third of his games there, DH and fielding combined,
-were at DH); the grid has no DH view and keeps those players at their fielding position.
-Two-way players are split by what they did: in the team breakdowns a player's batting
-WAR goes on his position's panel (DH for Ohtani) and his pitching WAR on the SP/RP
-panels, while the grid's All Players view adds the two together.
-
-I'm grateful to
-<a href="https://kieranhealy.org/" target="_blank">Kieran Healy</a>'s
-excellent writing on
-<a href="https://socviz.co/" target="_blank">data visualization</a>,
-and to Dave Cameron and Jeff Sullivan for their seminal baseball writing in the
-oughts at USS Mariner and Lookout Landing.
+## Known Issues
 
 Known issues and possible quibbles:
 
-- Position categorization is somewhat fraught — we assign each player to the position where they logged the most games for that franchise.
+- Position categorization is inherently fraught. See discussion in the "How to Read / Methodology" section above.
 - NL teams show a DH facet in the team breakdown. This reflects interleague play (1997–2019),
   the COVID-era universal DH (2020), and the permanent universal DH (2022–present). Pre-2022
   DH data for NL teams is sparse by nature.
@@ -164,6 +156,22 @@ Known issues and possible quibbles:
   fewer than 8 qualified players use a variance floor. Despite this, z-scores for
   historically thin positions (DH before universal DH, early relief pitching) should be
   interpreted with some caution.
+- The Athletics (Sacramento from 2025) remain under the OAK code throughout.
 - I have not exhaustively checked every graph for errors. If you see something that looks off, please let me know.
+
+</div>
+
+<div class="section">
+
+## Thanks to
+
+In addition to Baseball Reference and FanGraphs, I'm grateful for
+<a href="https://kieranhealy.org/" target="_blank">Kieran Healy</a>'s
+excellent writing on
+<a href="https://socviz.co/" target="_blank">data visualization</a>,
+and to Dave Cameron and Jeff Sullivan for their seminal baseball writing in the
+aughts at USS Mariner and Lookout Landing.
+
+
 
 </div>
