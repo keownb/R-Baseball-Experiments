@@ -67,15 +67,16 @@ WAR_SOURCES <- c("br", "fg")
 
 source_suffix <- function(src) if (identical(src, "fg")) "_fg" else ""
 
-# Output directories for one WAR source under a site root (docs/ or a staging dir)
-output_dirs <- function(src, root = "docs") {
+# Output directories for one WAR source under the folder a build renders into (build/stage).
+# Every caller passes `root`; the default is that folder, never one that git tracks.
+output_dirs <- function(src, root = "build/stage") {
   sfx <- source_suffix(src)
   list(plots      = file.path(root, paste0("plots", sfx)),
        data       = file.path(root, paste0("data", sfx)),
        breakdowns = file.path(root, paste0("team_breakdowns", sfx)))
 }
 
-grid_jobs <- function(src, root = "docs", ext = "svg") {
+grid_jobs <- function(src, root = "build/stage", ext = "svg") {
   dirs <- output_dirs(src, root)
   jobs <- list()
   for (era in PIPELINE_ERAS) {
@@ -105,7 +106,7 @@ grid_jobs <- function(src, root = "docs", ext = "svg") {
   jobs
 }
 
-breakdown_jobs <- function(src, root = "docs", ext = "svg") {
+breakdown_jobs <- function(src, root = "build/stage", ext = "svg") {
   dirs <- output_dirs(src, root)
   jobs <- list()
   for (tc in names(TEAMS)) for (sc in c("linear", "log")) for (wn in c("const", "zscore")) {
@@ -122,13 +123,13 @@ breakdown_jobs <- function(src, root = "docs", ext = "svg") {
   jobs
 }
 
-all_jobs <- function(kind = c("grid", "breakdowns"), src, root = "docs", ext = "svg") {
+all_jobs <- function(kind = c("grid", "breakdowns"), src, root = "build/stage", ext = "svg") {
   kind <- match.arg(kind)
   if (kind == "grid") grid_jobs(src, root, ext) else breakdown_jobs(src, root, ext)
 }
 
 # Every file the site expects for one source (plots, CSVs, breakdowns, cards)
-expected_files <- function(src, root = "docs", ext = "svg") {
+expected_files <- function(src, root = "build/stage", ext = "svg") {
   vapply(c(grid_jobs(src, root, ext), breakdown_jobs(src, root, ext)),
          function(j) j$fname, character(1))
 }
@@ -161,6 +162,6 @@ write_old_chart_redirects <- function(root = "site/public") writeLines(old_chart
 SITE_LIBRARIES <- c("vendor/panzoom-4.5.1.min.js" = "5773530d60f9e70e51f41ae108cb78a5")
 
 # Path of the per-run manifest written by render.R and read by the validator
-manifest_path <- function(kind, src, root = "docs") {
+manifest_path <- function(kind, src, root = "build/stage") {
   file.path(root, "build", sprintf("manifest_%s_%s.json", kind, src))
 }
