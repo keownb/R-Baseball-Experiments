@@ -8,8 +8,8 @@
 #   Rscript render.R breakdowns br|fg [--root DIR] [--cores N] [--only REGEX]
 #                                     [--untagged]
 #
-# --root  site root to write under (default docs/; build.sh uses a staging dir
-#         and swaps it in only after validation passes)
+# --root  folder to write under (default build/stage, the folder build.sh renders into;
+#         nothing is rendered into a folder that git tracks)
 # --only  render just the jobs whose id matches REGEX (debugging)
 # --untagged  draw the site's charts without the player tags of the hover names
 #         (tag_svg.R): the files the site served before them (comparisons, debugging;
@@ -38,7 +38,7 @@ if (length(args) < 2) stop("usage: Rscript render.R grid|breakdowns br|fg [--roo
 KIND <- match.arg(args[1], c("grid", "breakdowns"))
 SRC  <- match.arg(args[2], WAR_SOURCES)
 opt  <- function(flag, default) { i <- match(flag, args); if (is.na(i) || i == length(args)) default else args[i + 1] }
-ROOT    <- opt("--root", "docs")
+ROOT    <- opt("--root", "build/stage")
 N_CORES <- as.integer(opt("--cores", parallel::detectCores()))
 ONLY    <- opt("--only", NULL)
 PLAYER_TAGS <- !"--untagged" %in% args

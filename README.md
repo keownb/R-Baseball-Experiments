@@ -1,25 +1,66 @@
 # R-Baseball-Experiments
 
-Cumulative WAR by franchise, rendered as static SVG charts and served from
-`docs/` by Cloudflare Workers static assets at https://baseball.bricekeown.net
-(the old GitHub Pages URL redirects there).
+Cumulative WAR by franchise, rendered as static SVG charts and shown at
+https://baseball.bricekeown.net (the old GitHub Pages URL redirects there).
+The pages are an Astro app in `site/`, deployed to Cloudflare Workers by GitHub
+Actions on every merge to `master`. The charts are kept in a Cloudflare R2
+bucket (`baseball-charts`) and answered at their addresses by the site's Worker.
 
 ## How the site works
 
 Two interactive pages show pre-rendered SVGs, chosen by filename:
 
-- `docs/plots/{pos}_{era}.svg` — the 30-team grid explorer
-  (`war_explorer.html`); `pos` is `all`, `batters`, `pitchers`, `c`, `1b`, `2b`, `ss`,
+- `plots/{pos}_{era}.svg` — the 30-team grid explorer
+  (`/war_explorer`); `pos` is `all`, `batters`, `pitchers`, `c`, `1b`, `2b`, `ss`,
   `3b`, `of`, `sp`, `rp`; `era` is 1901, 1961, 1969, 1977, 1993 or 1998
-- `docs/team_breakdowns/{TEAM}_{linear|log}_{const|zscore}.svg`
-  — one team, nine position panels (`team_breakdown.html`)
-- `docs/data/{pos}_{era}.csv` — the top-5 table behind each grid view
+- `team_breakdowns/{TEAM}_{linear|log}_{const|zscore}.svg`
+  — one team, nine position panels (`/team_breakdown`)
+- `data/{pos}_{era}.csv` — the top-5 table behind each grid view
 - `plots/all_1901.png`, `team_breakdowns/SEA_linear_const.png` — landing-page cards / `og:image`
 - the same four with an `_fg` suffix for the FanGraphs WAR variants
 
-`pipeline_jobs.R` is the single definition of that file set. The plot
-directories are not versioned (they added ~1 GB of git history per
-regeneration); they are rebuilt locally and deployed.
+`pipeline_jobs.R` is the single definition of that file set. The charts are not
+versioned (they added ~1 GB of git history per regeneration): a build renders
+them into `build/stage/` on this machine, and `./build.sh --deploy` uploads the
+ones that changed to the bucket.
+
+### Where things live
+
+| What | Where | How it goes live |
+|---|---|---|
+| The five pages, their scripts and styles | `site/src/pages/`, `site/src/scripts/`, `site/src/styles/`, `site/src/layouts/` | GitHub Actions, on merge to `master` |
+| The About page's text; each chart page's intro and "About this view" | `site/src/content/pages/*.md` | the same |
+| The blog (`/blog`, `/blog/<name>/`, `/blog/rss.xml`) | `site/src/content/blog/<year>/<name>.md` | the same |
+| Data tables, the build record, the old addresses' redirects, the zoom library | `site/public/` (`data/`, `data_fg/`, `build.json`, `_redirects`, `vendor/`) | the same |
+| The charts and the four PNG previews | R2 bucket `baseball-charts` (`plots/`, `plots_fg/`, `team_breakdowns/`, `team_breakdowns_fg/`) | `./build.sh --deploy` on this machine |
+
+`site/src/worker.ts` is the whole server side: an address under one of the four
+chart folders is read from the bucket and answered with `ETag`, `304` and
+`Cache-Control`; every other address is a file of the built site (`site/dist/`).
+
+A pull request from a branch of this repository is deployed to the staging
+Worker (`baseball-staging`), and the workflow comments its address on the pull
+request. A pull request from a fork is never deployed. Staging reads the same
+bucket as production.
+
+### Texts and the blog
+
+The texts are Markdown files and can be edited on GitHub; merging the pull
+request deploys them. A chart page's file has its intro paragraph as `intro:` in
+the block at the top and the "About this view" text under it. A blog entry is a
+new file `site/src/content/blog/<year>/<name>.md` (or `<name>/index.md` with its
+pictures beside it; lowercase letters, digits, `-` and `_` in the name) that
+starts with
+
+```
+---
+title: The entry's title
+date: 2026-12-08
+---
+```
+
+It appears at `/blog/<name>/` and, newest first, on `/blog` and in the feed.
+`summary:` is optional; an entry with `draft: true` is not published.
 
 ### Switchable layers
 
@@ -66,11 +107,11 @@ instance) shows the same file as a picture instead, with every overlay on and
 the overlay checkboxes greyed.
 
 The addresses of the old per-overlay files answer with a redirect to the chart
-that replaced them (`docs/_redirects`, read by Cloudflare at deploy; the lines
+that replaced them (`site/public/_redirects`, read by Cloudflare at deploy; the lines
 come from `old_chart_redirects()` in `pipeline_jobs.R`).
 
 The zoom library (Panzoom 4.5.1, MIT licence) is served by the site itself from
-`docs/vendor/`, not from a CDN, so the chart pages run no script from another
+`site/public/vendor/`, not from a CDN, so the chart pages run no script from another
 host. `SITE_LIBRARIES` in `pipeline_jobs.R` names the file and its checksum.
 
 ### Labels and names
@@ -122,10 +163,18 @@ the place it had in the first drawing, or at its new one.
 ## Updating the site
 
 ```bash
-./build.sh            # refresh data, validate, render both WAR sources, validate outputs, install into docs/
-./build.sh --deploy   # ...and `npx wrangler deploy`, then verify the live site matches docs/
-./build.sh --from-stage --deploy   # check and deploy what the last build rendered (build/stage), under that build's stamp
+./build.sh                 # refresh data, validate, render both WAR sources, validate outputs, build the pages, assemble build/served
+./build.sh --deploy        # ...and upload the charts that changed to the R2 bucket, then verify every chart there
+./build.sh --from-stage [--deploy]   # check (and deploy) what the last build rendered (build/stage), under that build's stamp
+./build.sh --check-live    # build nothing: compare the live site with build/served
 ```
+
+A chart build changes two things. The charts are in the bucket and are live as
+soon as `--deploy` has uploaded them. A few tracked files (`site/public/data/`,
+`site/public/data_fg/`, `site/public/build.json`) go live like any change of
+the pages: commit them, merge to `master`, and GitHub Actions deploys.
+`./build.sh --check-live` then confirms that the live site is the build on disk.
+A change of the pages or the texts alone needs no build: merge it.
 
 `build.sh` runs these steps and stops at the first failure:
 
@@ -145,7 +194,9 @@ the place it had in the first drawing, or at its new one.
    library first and receive the parent's data second, then prove they hold the
    same seasons as the parent. Every job is wrapped so one failure cannot leave a
    half-written directory; a manifest records what was rendered from which data.
-4. **Validate outputs** (`pipeline_checks.R outputs`) — every expected file
+4. **Build the pages** (`npm run build` in `site/`, into `site/dist/`), so that
+   the next step reads the pages as they will be served.
+5. **Validate outputs** (`pipeline_checks.R outputs`) — every expected file
    exists and is complete, no stale files, manifests agree with the data,
    captions credit the right WAR source, both overlay legends are present and
    each is a group that carries the distance to the next, each
@@ -159,16 +210,24 @@ the place it had in the first drawing, or at its new one.
    library and no script from another host, the latest
    World Series winner has its line drawn in the rendered SVGs (the image itself
    is parsed), the CSVs have 30 franchises × 5 players, and every filename the
-   HTML pages can construct exists.
-5. **Install** — swap the staged directories into `docs/`.
-6. **Stamp** — bump the `?v=` cache-buster in both pages and write `docs/build.json`.
+   built pages can construct exists.
+6. **Install the data tables** — copy the staged tables into `site/public/data/`
+   and `site/public/data_fg/` (tracked; they go live with the pages).
+7. **Stamp** — write `site/public/build.json`; the pages take their `?v=`
+   cache-buster from it when they are built.
    The stage keeps its build's stamp (`build/stage/BUILD_STAMP`): installed or deployed
    again with `--from-stage` it goes out under that stamp with the build record it has,
    so what is published is byte for byte what was built and checked.
-7. **Deploy** (with `--deploy`) and confirm the live `build.json`, the pages, the
-   zoom library and, for each source built, two fixed charts plus three random
-   ones match what is on disk, and that an old chart address redirects (retried
-   for two minutes, since the edge can lag a deploy).
+8. **Build the pages again**, now with this build's stamp and tables, and assemble
+   `build/served/`: `site/dist/` plus the four chart folders and the render
+   manifests, byte for byte the site as it is served. It is the folder the QA grades.
+9. **Deploy the charts** (with `--deploy`) — every chart on disk is compared with
+   what the site serves (a chart's `ETag` is the MD5 of its file), the changed and
+   the new ones are uploaded to the bucket, and what no chart is called any more
+   is removed from it. Then the script confirms that every chart is served as it
+   is on disk, that sampled charts match byte for byte and that an old chart
+   address redirects (retried for about two minutes, since the edge can lag). The
+   pages are not deployed from here.
 
 Renders are deterministic (ggrepel's layout is seeded, and the repair of its
 labels uses no random numbers), so unchanged data gives byte-identical files.
@@ -182,6 +241,9 @@ labels uses no random numbers), so unchanged data gives byte-identical files.
 | Late November | MVP / Cy Young markers | `./build.sh --deploy` (data check fails after Nov 30 until they are present) |
 | New Lahman release | Supplement no longer needed for that season | `install.packages("Lahman")`, then `./build.sh --deploy` |
 
+Each of these changes charts (live once `--deploy` has uploaded them) and tracked
+files under `site/public/` (live once their commit is merged to `master`).
+
 The supplement cache for a season that can still change expires after 12 hours;
 closed seasons are cached permanently in `data_cache/supp_*_{year}.csv`
 (committed, so builds are reproducible).
@@ -192,7 +254,7 @@ closed seasons are cached permanently in `data_cache/supp_*_{year}.csv`
   cached in `data_cache/` for 12 hours.
 - FanGraphs WAR: leaderboard JSON pulled through a browser session into
   `data_cache/fg/` (see `fangraphs_data.R`; the endpoint is behind bot protection).
-  Nothing refreshes these files automatically: `docs/build.json` records when the
+  Nothing refreshes these files automatically: `site/public/build.json` records when the
   latest season's files were last committed (`fg_feed_date`; their modification
   time if they have changed since), and the data check fails after the season if
   that pull is short of Baseball-Reference's totals.
@@ -214,13 +276,14 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 # optional, shrinks the two preview PNGs: brew install pngquant
 ```
 
-`npx wrangler` (logged in) for deploys.
+Node 22.12 or newer and `npm ci` in `site/` for the pages (Astro) and for
+wrangler; wrangler logged in on this machine for the chart uploads.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `build.sh` | The one entry point: refresh → validate → render → validate → install → stamp → deploy |
+| `build.sh` | The one entry point: refresh → validate → render → build pages → validate → install tables → stamp → assemble → deploy charts |
 | `pipeline_jobs.R` | Definition of every output file (eras, positions, teams) and of the layers each chart carries |
 | `pipeline_checks.R` | Hard data checks before rendering and output checks after |
 | `render.R` | Parallel renderer with worker verification and a manifest |
@@ -230,9 +293,11 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 | `label_repair.R` | Where the top players' labels go: reads a drawn chart, moves a label off an award marker, draws labels at given places |
 | `supplemental_data.R` | MLB Stats API fill-in for post-Lahman seasons; Lahman → BR id reconciliation |
 | `fangraphs_data.R` | FanGraphs WAR loader |
-| `wrangler.jsonc` | Cloudflare deploy config (assets = `docs/`, custom domain); `docs/.assetsignore` lists legacy files kept out of the deploy |
-| `docs/_redirects` | Redirects from the old per-overlay chart addresses, written by `write_old_chart_redirects()` in `pipeline_jobs.R` |
-| `docs/vendor/` | The zoom library the chart pages load (Panzoom 4.5.1), served by the site itself |
+| `site/` | The Astro app: pages, texts, blog, the Worker (`src/worker.ts`) and `wrangler.jsonc` (Worker `baseball` with the custom domain, staging Worker `baseball-staging`, bucket binding `CHARTS`) |
+| `.github/workflows/deploy.yml` | Builds `site/` and deploys it: a pull request to staging, `master` to production |
+| `site/public/_redirects` | Redirects from the old per-overlay chart addresses, written by `write_old_chart_redirects()` in `pipeline_jobs.R` |
+| `site/public/vendor/` | The zoom library the chart pages load (Panzoom 4.5.1), served by the site itself |
+| `docs/` | Nine files of earlier versions of the site; not served |
 | `generate_all_plots.R`, `generate_team_breakdowns.R` | Thin wrappers around `render.R` |
 | `franchise_war_analysis.R` | Interactive scratch script for previewing one plot |
 | `experiment_density.R`, `*.Rmd` | Earlier experiments; not part of the pipeline |

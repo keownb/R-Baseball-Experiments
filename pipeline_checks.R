@@ -384,9 +384,12 @@ check_player_tags <- function(svg, chart) {
 }
 
 # ---- Output checks -----------------------------------------------------------------
-# `root` is the site root holding plots*/, data*/, team_breakdowns*/ and build/.
-# Needs the data loaded (for the facts the images must reflect); loads it if not.
-validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failure = TRUE, today = Sys.Date()) {
+# `root` is the folder holding plots*/, data*/, team_breakdowns*/ and build/ (build.sh's stage).
+# `html_dir` is the built site (site/dist after `npm run build` in site/): the pages, _redirects
+# and the zoom library are read there. Needs the data loaded (for the facts the images must
+# reflect); loads it if not.
+validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_on_failure = TRUE, today = Sys.Date(),
+                             html_dir = "site/dist") {
   rep <- new_report()
   if (is.null(REF_TABLES)) invisible(load_war_data(source = "br"))
   max_year <- max(ref_table("Appearances")$yearID)
@@ -641,12 +644,13 @@ validate_outputs <- function(root = "docs", sources = WAR_SOURCES, stop_on_failu
   }
 
   # 5. HTML contract: every filename the pages can build is rendered
-  rep <- validate_html_contract(root, rep)
+  rep <- validate_html_contract(root, rep, html_dir)
   finish_report(rep, "output checks", stop_on_failure)
 }
 
 # The pages construct filenames from their <select> values; make sure each one exists.
-validate_html_contract <- function(root = "docs", rep = new_report(), html_dir = "docs") {
+# The pages are read as built (Astro writes them into site/dist), not from their sources.
+validate_html_contract <- function(root = "build/stage", rep = new_report(), html_dir = "site/dist") {
   opt_values <- function(html, select_id) {
     block <- regmatches(html, regexpr(sprintf("(?s)<select id=\"%s\">.*?</select>", select_id), html, perl = TRUE))
     if (length(block) == 0) stop("no <select id=\"", select_id, "\"> in page")
@@ -701,14 +705,15 @@ validate_html_contract <- function(root = "docs", rep = new_report(), html_dir =
 # ---- CLI ----------------------------------------------------------------------------
 if (sys.nframe() == 0 && !interactive()) {
   a <- commandArgs(trailingOnly = TRUE)
-  if (length(a) == 0) stop("usage: Rscript pipeline_checks.R data br|fg [--require-fresh] | outputs [ROOT] [--sources br,fg]")
+  if (length(a) == 0) stop("usage: Rscript pipeline_checks.R data br|fg [--require-fresh] | outputs [ROOT] [--sources br,fg] [--html-dir DIR]")
   if (a[1] == "data") {
     src <- if (length(a) >= 2 && !startsWith(a[2], "--")) a[2] else "br"
     d <- load_war_data(source = src)
     validate_war_data(d, src, require_fresh = "--require-fresh" %in% a)
   } else if (a[1] == "outputs") {
-    root <- if (length(a) >= 2 && !startsWith(a[2], "--")) a[2] else "docs"
+    root <- if (length(a) >= 2 && !startsWith(a[2], "--")) a[2] else "build/stage"
     i <- match("--sources", a); srcs <- if (!is.na(i)) strsplit(a[i + 1], ",")[[1]] else WAR_SOURCES
-    validate_outputs(root, srcs)
+    h <- match("--html-dir", a); html_dir <- if (!is.na(h)) a[h + 1] else "site/dist"
+    validate_outputs(root, srcs, html_dir = html_dir)
   } else stop("unknown command: ", a[1])
 }

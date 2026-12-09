@@ -3,12 +3,11 @@ name: Deploy
 # the staging Worker, pushes to master go to production (baseball.bricekeown.net). Both use
 # the Cloudflare secrets held in the `production` GitHub environment.
 # The charts are not part of this: they live in the R2 bucket and are put there by build.sh.
-#
-# Until the cutover commit this file deploys pull requests to staging ONLY: production is
-# still deployed by build.sh from docs/. The cutover commit adds the two production triggers
-# (push to master, workflow_dispatch).
 on:
+  push:
+    branches: [master]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read

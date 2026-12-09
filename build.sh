@@ -1,18 +1,41 @@
 #!/usr/bin/env bash
-# build.sh — the one way to update the site.
+# build.sh — the one way to build the site's charts, and to put the charts online.
 #
-#   ./build.sh                 refresh data, validate, render both WAR sources into a
-#                              staging dir, validate the outputs, swap them into docs/
-#   ./build.sh --deploy        ...then `npx wrangler deploy` and verify the live site
+#   ./build.sh                 refresh data, validate, render both WAR sources into build/stage,
+#                              validate the outputs against the built pages, put the data
+#                              tables and the build record into site/public/, build the pages
+#                              (Astro) and assemble build/served: the whole site as it is served
+#   ./build.sh --deploy        ...then upload the charts that changed to the R2 bucket and
+#                              verify every chart there. THE PAGES ARE NOT DEPLOYED FROM HERE:
+#                              pages, data tables and build record go live when the commit
+#                              that carries them reaches master (GitHub Actions deploys it)
 #   ./build.sh --no-refresh    reuse cached feeds (debugging only; freshness check becomes a warning)
 #   ./build.sh --br-only | --fg-only
-#   ./build.sh --from-stage [--deploy]   skip refresh and render; validate and install the existing build/stage
-#                              under the stamp of the build that rendered it
+#   ./build.sh --from-stage [--deploy]   skip refresh and render; validate and install the existing
+#                              build/stage under the stamp of the build that rendered it
+#   ./build.sh --check-live    build nothing: compare the live site with build/served (the build
+#                              record, every page, the zoom library, every chart, an old chart
+#                              address). For after GitHub Actions has deployed the pages.
 #
-# Every step must succeed for the next to run (set -e, pipefail). Rendering goes
-# to build/stage/ and only replaces docs/ after pipeline_checks.R has verified
-# the rendered files against the data, so docs/ is never left half-updated.
-# Logs for each build are kept under build/logs/<stamp>/.
+# Every step must succeed for the next to run (set -e, pipefail). Rendering goes to build/stage/
+# and nothing tracked by git (site/public/) is touched before pipeline_checks.R has verified the
+# rendered files against the data and the built pages. Logs: build/logs/<stamp>/.
+#
+# Where things are after the move to Astro and R2 (December 2026):
+#   site/src/        the pages' sources (Astro), the About texts and the blog (Markdown)
+#   site/public/     files served as they are: data/, data_fg/ and build.json (written by this
+#                    script), vendor/, _redirects (write_old_chart_redirects() in pipeline_jobs.R).
+#                    Each is either the tracked file itself or a link to where git tracks it
+#                    (docs/): this script writes through a link and never replaces one.
+#   site/dist/       what `npm run build` makes of the two: pages + everything in public/. Not tracked.
+#   build/stage/     one build's rendered output (charts, PNG previews, data tables, manifests)
+#   build/served/    site/dist/ + the four chart folders + build/manifest_*.json: byte for byte
+#                    what the live site serves once the charts are synced and the pages deployed.
+#                    This is the folder QA grades (--candidate) and the live checks compare with.
+#                    Not tracked; kept between builds (a --br-only build takes the other
+#                    source's charts from it).
+#   R2 bucket        baseball-charts: plots/, plots_fg/, team_breakdowns/, team_breakdowns_fg/
+#                    (372 SVG + 4 PNG). The Worker serves those addresses from it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -24,7 +47,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 RSCRIPT=${RSCRIPT:-$([ -x /opt/homebrew/bin/Rscript ] && echo /opt/homebrew/bin/Rscript || command -v Rscript)}
-DEPLOY=0; REFRESH=1; FROM_STAGE=0; SOURCES="br fg"
+DEPLOY=0; REFRESH=1; FROM_STAGE=0; CHECK_LIVE=0; SOURCES="br fg"
 for a in "$@"; do
   case "$a" in
     --deploy) DEPLOY=1 ;;
@@ -32,20 +55,39 @@ for a in "$@"; do
     --no-refresh) REFRESH=0 ;;
     --br-only) SOURCES="br" ;;
     --fg-only) SOURCES="fg" ;;
+    --check-live) CHECK_LIVE=1 ;;
     *) echo "unknown argument: $a" >&2; exit 2 ;;
   esac
 done
+[ "$CHECK_LIVE" = 0 ] || [ $# = 1 ] || { echo "--check-live goes alone" >&2; exit 2; }
+
+SITE_DIR=site
+PUBLIC=$SITE_DIR/public            # files served as they are (or links to them)
+DIST=$SITE_DIR/dist                # what `npm run build` writes
+STAMP_FILE=$PUBLIC/build.json      # the build record; Astro takes the pages' ?v= stamp from it (site/src/lib/build.ts)
+SERVED=build/served                # the whole site as served: $DIST plus the charts
+CHART_DIRS="plots plots_fg team_breakdowns team_breakdowns_fg"
+PAGES="war_explorer.html team_breakdown.html index.html about.html changelog.html"
+BUCKET=${BUCKET:-baseball-charts}
+WRANGLER=${WRANGLER:-$SITE_DIR/node_modules/.bin/wrangler}
+SITE=${SITE:-https://baseball.bricekeown.net}
+R2_KEYS=build/r2_keys.txt          # the chart keys this Mac last left in the bucket
+# Nothing about this project goes to Astro's or wrangler's usage statistics, and npm asks no registry.
+export ASTRO_TELEMETRY_DISABLED=1 WRANGLER_SEND_METRICS=false npm_config_update_notifier=false
 
 NOW=$(date +%Y%m%d%H%M)
 STAMP=$NOW
 STAGE=build/stage
 LOG=build/logs/$NOW
-if [ "$FROM_STAGE" = 1 ]; then
+if [ "$CHECK_LIVE" = 1 ]; then
+  [ -f "$SERVED/build.json" ] || { echo "no $SERVED to compare the live site with (run ./build.sh --from-stage first)" >&2; exit 2; }
+  STAMP=$(sed -n 's/.*"build": *"\([0-9]\{12\}\)".*/\1/p' "$SERVED/build.json")
+  [ -n "$STAMP" ] || { echo "$SERVED/build.json names no build" >&2; exit 2; }
+elif [ "$FROM_STAGE" = 1 ]; then
   [ -d "$STAGE/build" ] || { echo "no $STAGE to resume from" >&2; exit 2; }
   # A stage keeps the stamp of the build that rendered it. Installed or deployed again it
   # goes out under that stamp, so what is published is byte for byte what was built and
-  # checked, the build record included, and that build's log names it. (A stage from
-  # before December 2026 has no stamp of its own and gets a new one.)
+  # checked, the build record included, and that build's log names it.
   if [ -f "$STAGE/BUILD_STAMP" ]; then
     STAMP=$(tr -d '[:space:]' < "$STAGE/BUILD_STAMP")
     printf '%s' "$STAMP" | grep -Eq '^[0-9]{12}$' || { echo "$STAGE/BUILD_STAMP is not a build stamp" >&2; exit 2; }
@@ -56,15 +98,200 @@ else
 fi
 mkdir -p "$LOG"
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*" | tee -a "$LOG/build.log"; }
+
+# ---- the pages -------------------------------------------------------------------------------
+
+# Astro: site/src + site/public -> site/dist. Installs nothing: site/node_modules must be there
+# (`npm ci` in site/ is a download; it is asked for, never done from here).
+build_pages() {   # $1: a word for the log file's name
+  [ -x "$SITE_DIR/node_modules/.bin/astro" ] || { echo "$SITE_DIR/node_modules is missing (npm ci in $SITE_DIR/ first: a download)" >&2; exit 2; }
+  (cd "$SITE_DIR" && npm run build) 2>&1 | tee "$LOG/pages_$1.log"
+  local p
+  for p in $PAGES; do
+    [ -f "$DIST/$p" ] || { echo "the pages' build did not write $DIST/$p" >&2; exit 1; }
+  done
+}
+
+# build/served = all of site/dist, the four chart folders, the render manifests. Copies are
+# APFS clones (cp -c): no time and no disk space, yet real folders, which QA's file list needs
+# (it does not look inside a linked folder). Charts of a source this build rendered come from
+# the stage; the other source's stay as they were in build/served.
+assemble_served() {
+  local d from built="" s sfx
+  for s in $SOURCES; do
+    sfx=""; [ "$s" = fg ] && sfx="_fg"
+    built="$built plots$sfx team_breakdowns$sfx"
+  done
+  rm -rf "$SERVED.new"; mkdir -p "$SERVED.new"
+  cp -cR "$DIST"/. "$SERVED.new"/
+  for d in $CHART_DIRS; do
+    from="$SERVED/$d"
+    case " $built " in *" $d "*) from="$STAGE/$d" ;; esac
+    [ -d "$from" ] || { echo "no charts for $d: not rendered in this build and not in $SERVED (build both sources once)" >&2; exit 1; }
+    [ ! -e "$SERVED.new/$d" ] || { echo "$DIST holds $d/: charts do not belong in the pages' build" >&2; exit 1; }
+    cp -cR "$from" "$SERVED.new/$d"
+  done
+  mkdir -p "$SERVED.new/build"
+  if ls "$SERVED"/build/manifest_*.json > /dev/null 2>&1; then cp -c "$SERVED"/build/manifest_*.json "$SERVED.new/build/"; fi
+  cp -c "$STAGE"/build/manifest_*.json "$SERVED.new/build/"
+  rm -rf "$SERVED.old"
+  [ ! -d "$SERVED" ] || mv "$SERVED" "$SERVED.old"
+  mv "$SERVED.new" "$SERVED"
+  rm -rf "$SERVED.old"
+}
+
+# ---- the charts in the bucket -----------------------------------------------------------------
+
+# Writes $1: one line per chart of build/served (SVG and PNG): key, MD5 of the file here, what
+# the site answers for it (HTTP status), the ETag it is served with, and a verdict:
+#   same     the ETag is the file's MD5: the bucket holds exactly this file
+#   changed  it is served, with another ETag
+#   new      404: the bucket does not have it
+#   unknown  anything else: no answer, another status, no ETag
+# The Worker passes on R2's ETag, and R2 gives an object uploaded in one request the MD5 of its
+# bytes as ETag (wrangler uploads every object in one request). An ETag marked weak (W/"...",
+# as an edge that compresses the answer may mark it) counts the same. HEAD requests, 12 at a time.
+chart_state() {
+  local out=$1 tag="$NOW-$$-$RANDOM" here=$PWD key
+  (cd "$SERVED" && find $CHART_DIRS -type f \( -name '*.svg' -o -name '*.png' \) | sort) > "$LOG/r2_keys_now.txt"
+  (cd "$SERVED" && xargs md5 -r < "$here/$LOG/r2_keys_now.txt") > "$LOG/r2_md5.txt"
+  while read -r key; do
+    printf 'url = "%s/%s?nocache=%s"\noutput = "/dev/null"\n' "$SITE" "$key" "$tag"
+  done < "$LOG/r2_keys_now.txt" > "$LOG/r2_heads.cfg"
+  curl -sI --parallel --parallel-max 12 -w '%{response_code}\t%header{etag}\t%{url_effective}\n' \
+    --config "$LOG/r2_heads.cfg" > "$LOG/r2_heads.tsv" 2> /dev/null || true
+  awk -v site="$SITE/" '
+    FILENAME == ARGV[1] { md5[$2] = $1; next }
+    { split($0, f, "\t"); key = substr(f[3], length(site) + 1); sub(/\?.*/, "", key)
+      etag = f[2]; sub(/^W\//, "", etag); gsub(/"/, "", etag); code[key] = f[1] ""; served[key] = etag }
+    END {
+      for (k in md5) {
+        c = (k in code) ? code[k] : "000"; e = served[k]
+        v = "unknown"
+        if (c == "200" && e == md5[k]) v = "same"; else if (c == "200" && e != "") v = "changed"; else if (c == "404") v = "new"
+        printf "%s\t%s\t%s\t%s\t%s\n", k, md5[k], c, e, v
+      } }' "$LOG/r2_md5.txt" "$LOG/r2_heads.tsv" | sort > "$out"
+}
+count_of() { awk -F'\t' -v v="$2" '$5 == v' "$1" | wc -l | tr -d ' '; }
+
+# Upload the changed and new charts of one file ending ($1) with its content type ($2).
+# --content-type is one value for a whole run of `r2 bulk put`, hence one run per ending.
+# --remote: without it wrangler writes into a simulated bucket on this Mac. -y: no question.
+put_charts() {
+  local ending=$1 n
+  n=$(awk -F'\t' -v e=".$ending" '$5 != "same" && substr($1, length($1) - length(e) + 1) == e' "$LOG/r2_state.tsv" | wc -l | tr -d ' ')
+  [ "$n" != 0 ] || return 0
+  awk -F'\t' -v e=".$ending" -v root="$PWD/$SERVED" '
+    BEGIN { printf "[" }
+    $5 != "same" && substr($1, length($1) - length(e) + 1) == e { printf "%s\n{\"key\": \"%s\", \"file\": \"%s/%s\"}", (c++ ? "," : ""), $1, root, $1 }
+    END { print "\n]" }' "$LOG/r2_state.tsv" > "$LOG/r2_put_$ending.json"
+  log "uploading $n .$ending files to the bucket $BUCKET"
+  "$WRANGLER" r2 bulk put "$BUCKET" -f "$LOG/r2_put_$ending.json" --remote -y --content-type "$2" --concurrency 8 2>&1 | tee -a "$LOG/r2_sync.log"
+}
+
+# The chart deploy: only what differs goes up; what no chart of this build is called any more
+# comes out of the bucket.
+sync_charts() {
+  [ -x "$WRANGLER" ] || { echo "no wrangler at $WRANGLER" >&2; exit 2; }
+  "$WRANGLER" r2 bulk put --help > /dev/null 2>&1 || { echo "this wrangler has no 'r2 bulk put' (it was an experimental command in 4.172.0): see BUILD_SH_CHANGES.md" >&2; exit 2; }
+  chart_state "$LOG/r2_state.tsv"
+  local total same changed new unknown gone="" n_gone=0 key
+  total=$(wc -l < "$LOG/r2_state.tsv" | tr -d ' ')
+  same=$(count_of "$LOG/r2_state.tsv" same); changed=$(count_of "$LOG/r2_state.tsv" changed)
+  new=$(count_of "$LOG/r2_state.tsv" new); unknown=$(count_of "$LOG/r2_state.tsv" unknown)
+  if [ -f "$R2_KEYS" ]; then
+    gone=$(sort "$R2_KEYS" | comm -23 - "$LOG/r2_keys_now.txt")
+    [ -z "$gone" ] || n_gone=$(printf '%s\n' "$gone" | wc -l | tr -d ' ')
+  fi
+  log "charts: $total here; in the bucket (asked at $SITE) $same the same, $changed changed, $new not there, $unknown could not be told; $n_gone to remove"
+  [ "$unknown" = 0 ] || { log "SYNC STOPPED: no clear answer for $unknown charts, first: $(awk -F'\t' '$5 == "unknown" { print $1 " (HTTP " $3 ", ETag \"" $4 "\")"; exit }' "$LOG/r2_state.tsv")"; exit 1; }
+  # A wrong or half-empty folder here must not empty the bucket: more than 20 removals are a person's decision.
+  [ "$n_gone" -le 20 ] || { log "SYNC STOPPED: $n_gone charts would be removed from the bucket (more than 20); see $R2_KEYS"; exit 1; }
+  put_charts svg image/svg+xml
+  put_charts png image/png
+  for key in $gone; do
+    log "removing $key from the bucket (no chart of this build has that name)"
+    "$WRANGLER" r2 object delete "$BUCKET/$key" --remote 2>&1 | tee -a "$LOG/r2_sync.log"
+  done
+  [ -f "$R2_KEYS" ] || log "no record of an earlier sync ($R2_KEYS): nothing was looked for to remove"
+}
+
+# ---- the live check ---------------------------------------------------------------------------
+
+url_of() {   # a file of build/served -> its address: HTML is served without its ending
+  case "$1" in
+    index.html) echo "$SITE/" ;;
+    */index.html) echo "$SITE/${1%index.html}" ;;
+    *.html) echo "$SITE/${1%.html}" ;;
+    *) echo "$SITE/$1" ;;
+  esac
+}
+
+# verify_live charts   after a chart sync: every chart's ETag is the MD5 of the file here, the
+#                      sampled charts and the PNG previews byte for byte, an old address redirects
+# verify_live all      the same, and the build record names this build, and every page and the
+#                      zoom library byte for byte
+# Edge nodes can serve the previous version for a minute after a deploy, so a mismatch is
+# retried before it counts as a failure.
+verify_live() {
+  local what=$1 files="" s sfx f url want got live rd bad="" attempt n
+  # the sample, chosen before anything is compared: for every source two fixed charts, three
+  # picked at random and the PNG previews
+  for s in $SOURCES; do
+    sfx=""; [ "$s" = fg ] && sfx="_fg"
+    files="$files plots$sfx/all_1901.svg team_breakdowns$sfx/MIL_linear_const.svg plots$sfx/all_1901.png team_breakdowns$sfx/SEA_linear_const.png"
+    files="$files $(cd "$SERVED" && ls "plots$sfx"/*.svg "team_breakdowns$sfx"/*.svg | awk 'BEGIN { srand() } { print rand() "\t" $0 }' | sort -n | awk 'NR <= 3' | cut -f2 | tr '\n' ' ')"
+  done
+  if [ "$what" = all ]; then
+    files="$files vendor/panzoom-4.5.1.min.js $(cd "$SERVED" && find . -name '*.html' | sed 's|^\./||' | sort | tr '\n' ' ')"
+  fi
+  for attempt in 1 2 3 4 5 6; do
+    bad=""
+    if [ "$what" = all ]; then
+      live=$(curl -fsS "$SITE/build.json?nocache=$NOW-$attempt" 2>/dev/null | sed -n 's/.*"build": *"\([0-9]\{12\}\)".*/\1/p') || live="unreachable"
+      [ "$live" = "$STAMP" ] || bad=" build.json(says:${live:-nothing})"
+    fi
+    for f in $files; do
+      [ -f "$SERVED/$f" ] || { bad="$bad $f(not-in-$SERVED)"; continue; }
+      url=$(url_of "$f")
+      want=$(shasum -a 256 "$SERVED/$f" | cut -d' ' -f1)
+      got=$(curl -fsSL "$url?nocache=$NOW-$attempt" 2>/dev/null | shasum -a 256 | cut -d' ' -f1) || got="unreachable"
+      [ "$want" = "$got" ] || bad="$bad $f"
+    done
+    chart_state "$LOG/r2_state_after.tsv"
+    n=$(awk -F'\t' '$5 != "same"' "$LOG/r2_state_after.tsv" | wc -l | tr -d ' ')
+    [ "$n" = 0 ] || bad="$bad $n-charts-not-as-here(first:$(awk -F'\t' '$5 != "same" { print $1 "=" $5; exit }' "$LOG/r2_state_after.tsv"))"
+    # ...and an address from before the overlays were layers still leads to its chart (_redirects)
+    rd=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE/plots/all_1901_all.svg" 2>/dev/null) || rd="unreachable"
+    case "$rd" in "301 "*"/plots/all_1901.svg") ;; *) bad="$bad old-chart-address(answers:$rd)" ;; esac
+    [ -z "$bad" ] && break
+    log "the live site does not match $SERVED yet (attempt $attempt of 6):$bad"
+    [ "$attempt" = 6 ] || sleep 20
+  done
+  [ -z "$bad" ] || { log "LIVE CHECK FAILED: $SITE differs from $SERVED for:$bad"; exit 1; }
+  n=$(wc -l < "$LOG/r2_state_after.tsv" | tr -d ' ')
+  if [ "$what" = all ]; then
+    log "live site verified: build.json says $STAMP; $(echo $files | wc -w | tr -d ' ') files (pages, library, sampled charts) match $SERVED byte for byte; all $n charts are served with the MD5 of the file here as ETag; an old chart address redirects"
+  else
+    log "charts verified: all $n are served with the MD5 of the file here as ETag; $(echo $files | wc -w | tr -d ' ') sampled files match byte for byte; an old chart address redirects"
+  fi
+}
+
+if [ "$CHECK_LIVE" = 1 ]; then
+  log "comparing $SITE with $SERVED (build $STAMP)"
+  verify_live all
+  exit 0
+fi
+
 log "build $STAMP  sources: $SOURCES  refresh: $REFRESH  deploy: $DEPLOY  R: $RSCRIPT"
 
 # 1. Fresh data: Baseball-Reference feeds and the MLB Stats API supplement for
 #    seasons newer than the installed Lahman package.
 if [ "$REFRESH" = 1 ]; then
-  log "step 1/7  refreshing data"
+  log "step 1/9  refreshing data"
   "$RSCRIPT" -e 'suppressMessages(source("franchise_war_functions.R")); invisible(load_war_data(refresh = TRUE))' 2>&1 | tee "$LOG/refresh.log"
 else
-  log "step 1/7  skipping data refresh (--no-refresh)"
+  log "step 1/9  skipping data refresh (--no-refresh)"
   # ...and keep what is cached whatever its age: the Baseball-Reference feeds and an open
   # season's supplement (see keep_cached_data() in supplemental_data.R)
   export WAR_KEEP_CACHED_FEEDS=1
@@ -73,99 +300,83 @@ fi
 # 2. Hard data checks per source (season coverage, mappings, positions, postseason, awards)
 FRESH_FLAG=""; [ "$REFRESH" = 1 ] && FRESH_FLAG="--require-fresh"
 [ "$FROM_STAGE" = 1 ] || for s in $SOURCES; do
-  log "step 2/7  validating data ($s)"
+  log "step 2/9  validating data ($s)"
   "$RSCRIPT" pipeline_checks.R data "$s" $FRESH_FLAG 2>&1 | tee "$LOG/data_$s.log"
 done
 
 # 3. Render into the staging directory
-if [ "$FROM_STAGE" = 1 ]; then log "step 3/7  reusing rendered $STAGE (--from-stage)"; fi
+if [ "$FROM_STAGE" = 1 ]; then log "step 3/9  reusing rendered $STAGE (--from-stage)"; fi
 [ "$FROM_STAGE" = 1 ] || for s in $SOURCES; do
   for k in grid breakdowns; do
-    log "step 3/7  rendering $k ($s)"
+    log "step 3/9  rendering $k ($s)"
     "$RSCRIPT" render.R "$k" "$s" --root "$STAGE" 2>&1 | tee "$LOG/render_${k}_$s.log"
   done
 done
 
-# 4. Validate the rendered files against the data (completeness, manifests,
-#    captions, latest postseason lines actually drawn, HTML filename contract)
-log "step 4/7  validating outputs"
-"$RSCRIPT" pipeline_checks.R outputs "$STAGE" --sources "$(echo $SOURCES | tr ' ' ,)" 2>&1 | tee "$LOG/outputs.log"
+# 4. The pages as the tree has them (Astro), for the check that follows. Nothing tracked changes.
+log "step 4/9  building the pages ($SITE_DIR -> $DIST)"
+build_pages check
 
-# 5. Install staged output into docs/ (old dir is moved aside first, then removed).
-#    The stage is copied, not moved, so --from-stage can re-validate and redeploy it.
-log "step 5/7  installing into docs/"
+# 5. Validate the rendered files against the data (completeness, manifests, captions, latest
+#    postseason lines actually drawn) and against the built pages (the file names their menus
+#    can build, the layers they switch, _redirects, the zoom library)
+log "step 5/9  validating outputs"
+"$RSCRIPT" pipeline_checks.R outputs "$STAGE" --sources "$(echo $SOURCES | tr ' ' ,)" --html-dir "$DIST" 2>&1 | tee "$LOG/outputs.log"
+
+# 6. Install the staged data tables where the pages' build takes them from (old dir is moved
+#    aside first, then removed). They are tracked and go live with the pages. site/public/data
+#    may be the folder itself or a link to the folder git tracks (docs/data): the tables go to
+#    the real folder and a link stays a link. The charts are not installed anywhere tracked:
+#    they stay in the stage and are assembled into build/served below.
+log "step 6/9  installing the data tables ($PUBLIC/data*)"
 for s in $SOURCES; do
   sfx=""; [ "$s" = fg ] && sfx="_fg"
-  for d in "plots$sfx" "data$sfx" "team_breakdowns$sfx"; do
-    rm -rf "docs/$d.old"
-    [ -d "docs/$d" ] && mv "docs/$d" "docs/$d.old"
-    cp -R "$STAGE/$d" "docs/$d"
-    rm -rf "docs/$d.old"
-  done
+  d="data$sfx"
+  if [ -d "$PUBLIC/$d" ]; then home=$(cd "$PUBLIC/$d" && pwd -P); else home="$PWD/$PUBLIC/$d"; fi
+  rm -rf "$home.old"
+  [ ! -d "$home" ] || mv "$home" "$home.old"
+  cp -R "$STAGE/$d" "$home"
+  rm -rf "$home.old"
 done
-mkdir -p docs/build; cp "$STAGE"/build/*.json docs/build/
 
-# 6. Stamp: cache-buster in the pages and a build record the live check reads back.
-#    A stage installed again under its own stamp keeps the record docs/ already has of it
-#    (built_at is when the charts were built), so nothing in docs/ changes.
-log "step 6/7  stamping build $STAMP"
-perl -pi -e "s/\?v=\d+/?v=$STAMP/g" docs/war_explorer.html docs/team_breakdown.html
+# 7. Stamp: the build record the pages take their cache-buster from and the live check reads
+#    back. A stage installed again under its own stamp keeps the record the tree already has of
+#    it (built_at is when the charts were built), so nothing tracked changes.
+log "step 7/9  stamping build $STAMP"
 "$RSCRIPT" -e '
   suppressPackageStartupMessages(source("pipeline_jobs.R"))
-  args <- commandArgs(TRUE); stamp <- args[1]; srcs <- strsplit(args[2], " ")[[1]]
-  old <- if (args[3] == "1" && file.exists("docs/build.json")) tryCatch(jsonlite::fromJSON("docs/build.json"), error = function(e) NULL)
+  args <- commandArgs(TRUE); stamp <- args[1]; srcs <- strsplit(args[2], " ")[[1]]; stage <- args[4]; record <- args[5]
+  old <- if (args[3] == "1" && file.exists(record)) tryCatch(jsonlite::fromJSON(record), error = function(e) NULL)
   if (!is.null(old) && identical(as.character(old$build), stamp) && identical(as.character(old$sources), srcs)) quit(save = "no")
-  m <- lapply(srcs, function(s) jsonlite::fromJSON(manifest_path("grid", s, "docs"), simplifyVector = FALSE))
+  m <- lapply(srcs, function(s) jsonlite::fromJSON(manifest_path("grid", s, stage), simplifyVector = FALSE))
   fg <- if ("fg" %in% srcs) m[[match("fg", srcs)]]$fg_feed_date else NULL   # hand-pulled: when the latest season was fetched
   b <- list(build = stamp, built_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%S%z"), sources = srcs,
             data_max_year = m[[1]]$data_max_year, lahman_version = m[[1]]$lahman_version,
             br_feed_mtime = m[[1]]$br_feed_mtime, fg_feed_date = fg, r_version = m[[1]]$r_version,
-            files = sum(vapply(srcs, function(s) length(expected_files(s, "docs")), numeric(1))))
+            files = sum(vapply(srcs, function(s) length(expected_files(s)), numeric(1))))
   b <- b[!vapply(b, is.null, logical(1))]
-  jsonlite::write_json(b, "docs/build.json", auto_unbox = TRUE, pretty = TRUE)' "$STAMP" "$SOURCES" "$FROM_STAGE"
-cat docs/build.json | tee -a "$LOG/build.log"
+  jsonlite::write_json(b, record, auto_unbox = TRUE, pretty = TRUE)' "$STAMP" "$SOURCES" "$FROM_STAGE" "$STAGE" "$STAMP_FILE"
+cat "$STAMP_FILE" | tee -a "$LOG/build.log"
 
-# 7. Deploy and verify the live site serves exactly what is in docs/
+# 8. The pages again, now with this build's stamp and data tables, and the whole site as served
+log "step 8/9  building the pages with stamp $STAMP and assembling $SERVED"
+build_pages final
+assemble_served
+grep -q "\"$STAMP\"" "$SERVED/build.json" || { log "the pages' build did not carry the build record of $STAMP into $SERVED/build.json"; exit 1; }
+for p in war_explorer.html team_breakdown.html; do
+  grep -q "?v=$STAMP" "$SERVED/$p" || { log "$p does not carry ?v=$STAMP: the pages' build did not take the stamp from $STAMP_FILE"; exit 1; }
+done
+log "$SERVED holds $(find "$SERVED" -type f | wc -l | tr -d ' ') files ($(cd "$SERVED" && find $CHART_DIRS -name '*.svg' | wc -l | tr -d ' ') charts)"
+
+# 9. The chart deploy: sync the charts to the bucket and verify every one of them there
 if [ "$DEPLOY" = 1 ]; then
-  # What the live check will compare, chosen before anything is deployed: the pages, and
-  # for every source in this build two fixed charts plus three picked at random (so a
-  # FanGraphs-only build is checked against FanGraphs files, and repeated deploys sample
-  # different charts), and the zoom library the pages load from this site. HTML is served
-  # extensionless (/war_explorer); assets by exact path.
-  files="war_explorer.html team_breakdown.html index.html about.html changelog.html vendor/panzoom-4.5.1.min.js"
-  for s in $SOURCES; do
-    sfx=""; [ "$s" = fg ] && sfx="_fg"
-    files="$files plots$sfx/all_1901.svg team_breakdowns$sfx/MIL_linear_const.svg"
-    files="$files $(cd docs && ls "plots$sfx"/*.svg "team_breakdowns$sfx"/*.svg | awk 'BEGIN { srand() } { print rand() "\t" $0 }' | sort -n | awk 'NR <= 3' | cut -f2 | tr '\n' ' ')"
-  done
-  log "step 7/7  deploying"
-  npx wrangler deploy 2>&1 | tee "$LOG/deploy.log"
-  SITE=${SITE:-https://baseball.bricekeown.net}
-  log "verifying live site"
-  # Edge nodes can serve the previous version for a minute after a deploy, so a
-  # mismatch is retried before it counts as a failure.
-  bad=""
-  for attempt in 1 2 3 4 5 6; do
-    bad=""
-    live=$(curl -fsS "$SITE/build.json?nocache=$NOW-$attempt" 2>/dev/null | "$RSCRIPT" -e 'cat(tryCatch(jsonlite::fromJSON(file("stdin"))$build, error = function(e) "unreadable"))' 2>/dev/null) || live="unreachable"
-    [ "$live" = "$STAMP" ] || bad=" build.json(says:$live)"
-    for f in $files; do
-      [ -f "docs/$f" ] || { bad="$bad $f(not-in-docs)"; continue; }
-      url="$SITE/${f%.html}"; [ "$f" = index.html ] && url="$SITE/"
-      want=$(shasum -a 256 "docs/$f" | cut -d' ' -f1)
-      got=$(curl -fsSL "$url?nocache=$NOW-$attempt" 2>/dev/null | shasum -a 256 | cut -d' ' -f1) || got="unreachable"
-      [ "$want" = "$got" ] || bad="$bad $f"
-    done
-    # ...and an address from before the overlays were layers still leads to its chart (docs/_redirects)
-    rd=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE/plots/all_1901_all.svg" 2>/dev/null) || rd="unreachable"
-    case "$rd" in "301 "*"/plots/all_1901.svg") ;; *) bad="$bad old-chart-address(answers:$rd)" ;; esac
-    [ -z "$bad" ] && break
-    log "live site does not match docs/ yet (attempt $attempt of 6):$bad"
-    [ "$attempt" = 6 ] || sleep 20
-  done
-  [ -z "$bad" ] || { log "LIVE CHECK FAILED: the live site differs from docs/ for:$bad"; exit 1; }
-  log "live site verified: build.json and $(echo $files | wc -w | tr -d ' ') files match docs/, and an old chart address redirects"
+  log "step 9/9  syncing the charts to the bucket $BUCKET"
+  sync_charts
+  log "verifying the charts on $SITE"
+  verify_live charts
+  (cd "$SERVED" && find $CHART_DIRS -type f \( -name '*.svg' -o -name '*.png' \) | sort) > "$R2_KEYS"
+  log "the charts of build $STAMP are live. Pages, data tables and build record go live when their commit ($PUBLIC/, $SITE_DIR/src/) reaches master; after that: ./build.sh --check-live"
 else
-  log "step 7/7  not deploying (pass --deploy)"
+  log "step 9/9  not deploying (pass --deploy)"
 fi
 log "build $STAMP complete"

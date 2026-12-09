@@ -53,14 +53,16 @@ data_cache/br_*.txt
 .env*
 !.env.example
 
-# Rendered plots are deployed to Cloudflare (npx wrangler deploy), not versioned.
-# Regenerate with generate_all_plots.R / generate_team_breakdowns.R.
+# Rendered charts are not versioned: build.sh renders them into build/stage and uploads
+# them to the R2 bucket. The four folders below are this machine's copies in the layout
+# from before December 2026, when docs/ was the deployed folder.
 docs/plots/
 docs/plots_fg/
 docs/team_breakdowns/
 docs/team_breakdowns_fg/
 
-# build.sh staging area, logs, and per-build render manifests (docs/build.json is versioned)
+# build.sh's staging area, logs, render manifests and the assembled site (build/served);
+# site/public/build.json is versioned
 build/
 docs/build/
 
