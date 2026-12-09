@@ -175,3 +175,15 @@ aughts at USS Mariner and Lookout Landing.
 
 
 </div>
+
+<div class="section">
+
+## AI use
+
+As mentioned above, I used AI tools extensively to create the R code behind the graphs, as well as the site itself, inclucding GitHub Copilot, Claude, and Gemini. In general I don't use AI when writing, but previous versions of the site had AI-generated placeholder explanations, so it's likely some of those word choices and framings carried into my rewrites.
+
+The AI has [its own changelog](https://baseball.bricekeown.net/changelog), in addition to the public git history. At any rate I am responsible for the contents, and any errors.
+
+
+
+</div>
