@@ -745,14 +745,18 @@
       if (fromLink) afterFrames(3, () => { if (lock && lock.pk === pk) goToRow(lock.row, showLockTip); });
     }
 
-    // "On other charts" (other_charts.js): every player the index has who is not on this chart,
-    // with his club pages and his grid view (in this era if he is on it there)
+    // "On other charts" (other_charts.js): every player the index has with a chart this view does
+    // not show him on: his club pages, without the clubs he has a panel line for here, and, for a
+    // player not on this view at all, his grid view (in this era if he is on it there)
     function otherOptions() {
-      const local = new Set(searchEntries.map(e => e.pk));
+      const here = new Map();                   // player -> the clubs he has a line for on this view
+      searchEntries.forEach(e => { if (!here.has(e.pk)) here.set(e.pk, new Set()); here.get(e.pk).add(PLAYERS[e.row].panel); });
+      const hide = (p, c) => here.has(p.id) && here.get(p.id).has(c);
       const shared = () => new URLSearchParams(teamPageQuery(null));
       return {
-        team: null, era: eraSelect.value, withGrid: true,
-        skip: p => local.has(p.id),
+        era: eraSelect.value, hide,
+        withGrid: p => !here.has(p.id),
+        skip: p => here.has(p.id) && !p.clubs.some(c => !hide(p, c)),
         teamName: c => GRID_NAMES[c] || c,
         teamHref: (c, id) => { const q = new URLSearchParams(teamPageQuery(c)); q.set('player', id); return 'team_breakdown?' + q; },
         gridHref: (pos, era, id) => {

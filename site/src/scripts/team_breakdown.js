@@ -735,7 +735,7 @@
         return q;
       };
       return {
-        team, era: '1901', withGrid: true,
+        era: '1901', hide: (p, c) => c === team, withGrid: () => true,
         skip: p => !p.clubs.some(c => c !== team),
         teamName: c => teamNames[c] || c,
         teamHref: (c, id) => {

@@ -64,7 +64,7 @@
           const a = document.createElement('a'); a.href = href; a.textContent = text; if (title) a.title = title;
           meta.append(a); links.push(href);
         };
-        const clubs = p.clubs.filter(c => c !== opt.team);
+        const clubs = p.clubs.filter(c => !opt.hide(p, c));
         clubs.slice(0, clubs.length > 4 ? 3 : 4).forEach(c => add(c, opt.teamHref(c, p.id), opt.teamName(c)));
         if (clubs.length > 4) {
           const rest = clubs.slice(3);
@@ -73,7 +73,7 @@
           more.textContent = '+' + rest.length; more.title = rest.map(opt.teamName).join(', ');
           meta.append(more);
         }
-        const era = opt.withGrid ? gridEra(p, opt.era) : null;
+        const era = opt.withGrid(p) ? gridEra(p, opt.era) : null;
         if (era) add(gridLabel(p.grid.pos), opt.gridHref(p.grid.pos, era, p.id), null);
         li.append(name, meta);
         return { li, href: links[0] || null };
