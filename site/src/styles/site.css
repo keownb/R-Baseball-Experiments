@@ -139,6 +139,15 @@ select:hover, select:focus { border-color: var(--accent); outline: none; }
 .player-results li[aria-selected="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .player-results .opt-meta { color: var(--muted); font-size: 13px; }
 .player-results li.none { color: var(--muted); cursor: default; }
+/* "On other charts" (other_charts.js): a small heading, then rows whose clubs and grid view are links */
+.player-results li.group {
+  cursor: default; padding: 7px 10px 3px; margin-top: 2px; border-top: 1px solid var(--rule);
+  color: var(--muted); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.player-results li.other a { color: var(--accent); text-decoration: none; }
+.player-results li.other a:hover { text-decoration: underline; }
+.player-results .opt-more { cursor: help; }
+.player-results li.none { white-space: normal; max-width: 34em; }
 
 .plot-header {                  /* a slim line over the chart: the hint only (the chart carries its own title) */
   display: flex;

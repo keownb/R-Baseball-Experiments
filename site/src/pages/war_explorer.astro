@@ -5,6 +5,7 @@ import Layout from '../layouts/Layout.astro';
 import { stamp, stamped } from '../lib/build';
 import { pageText } from '../lib/texts';
 import script from '../scripts/war_explorer.js?raw';
+import otherCharts from '../scripts/other_charts.js?raw';   // the Find a player box's "On other charts" rows
 
 const { text, Content } = await pageText('grid_explorer');
 if (!text.data.intro) throw new Error('src/content/pages/grid_explorer.md needs an intro');
@@ -127,5 +128,6 @@ if (!text.data.intro) throw new Error('src/content/pages/grid_explorer.md needs 
     <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">Source Code</a>
   </footer>
   </div>
+  <script is:inline set:html={stamped(otherCharts)}></script>
   <script is:inline set:html={stamped(script)}></script>
 </Layout>

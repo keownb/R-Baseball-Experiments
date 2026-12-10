@@ -703,7 +703,7 @@
     const searchList = document.getElementById('player-results');
     const fold = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const playerKey = p => p.id || 'name:' + p.name;
-    let searchEntries = [], searchShown = [], searchActive = -1;
+    let searchEntries = [], searchShown = [], searchOther = [], searchActive = -1;
     let rowLines = new Map();            // a row of the table -> its lines in the chart
     let lock = null;                     // the held player: { pk, name, row, es, key, panelParam }
     let lockKeep = false;                // the chart on its way is a variant of the one on show: hold the same player
@@ -745,9 +745,30 @@
       if (fromLink) afterFrames(3, () => { if (lock && lock.pk === pk) goToRow(lock.row, showLockTip); });
     }
 
+    // "On other charts" (other_charts.js): every player the index has who is not on this chart,
+    // with his club pages and his grid view (in this era if he is on it there)
+    function otherOptions() {
+      const local = new Set(searchEntries.map(e => e.pk));
+      const shared = () => new URLSearchParams(teamPageQuery(null));
+      return {
+        team: null, era: eraSelect.value, withGrid: true,
+        skip: p => local.has(p.id),
+        teamName: c => GRID_NAMES[c] || c,
+        teamHref: (c, id) => { const q = new URLSearchParams(teamPageQuery(c)); q.set('player', id); return 'team_breakdown?' + q; },
+        gridHref: (pos, era, id) => {
+          const q = shared();
+          if (pos !== 'all') q.set('pos', pos);
+          if (era !== '1901') q.set('era', era);
+          q.set('player', id);
+          return 'war_explorer?' + q;
+        }
+      };
+    }
+
     function renderSearch() {
       const q = fold(searchInput.value.trim());
-      searchShown = [];
+      const src = warSelect.value;
+      searchShown = []; searchOther = [];
       if (q) {
         const toks = q.split(/\s+/);
         const rank = e => e.folded.startsWith(q) ? 0 : e.folded.split(/[\s-]+/).some(w => w.startsWith(toks[0])) ? 1 : 2;
@@ -763,45 +784,61 @@
         li.append(name, meta);
         return li;
       }));
-      if (q && !searchShown.length) {
+      if (q) {
+        if (!OtherCharts.index(src)) {           // not here yet: drawn again once it is
+          OtherCharts.load(src).then(list => { if (list && fold(searchInput.value.trim()) === q && !searchList.hidden) renderSearch(); });
+        }
+        const opt = otherOptions();
+        const others = OtherCharts.find(src, q, opt.skip, 6);
+        if (others.length) {
+          searchList.append(OtherCharts.header());
+          others.forEach((p, k) => { const r = OtherCharts.row(p, searchShown.length + k, opt); searchOther.push(r.href); searchList.append(r.li); });
+        }
+      }
+      if (q && !searchShown.length && !searchOther.length) {
         const li = document.createElement('li');
         li.className = 'none'; li.setAttribute('role', 'option'); li.setAttribute('aria-disabled', 'true');
-        li.textContent = 'No player with that name on this chart';
+        li.textContent = OtherCharts.anyMatch(src, q) === false ? OtherCharts.NONE_ANYWHERE : 'No player with that name on this chart';
         searchList.append(li);
       }
       searchList.hidden = !q;
       searchInput.setAttribute('aria-expanded', q ? 'true' : 'false');
-      setSearchActive(searchShown.length ? 0 : -1);
+      setSearchActive(searchShown.length + searchOther.length ? 0 : -1);
     }
     function setSearchActive(i) {
       searchActive = i;
-      [...searchList.children].forEach((li, j) => li.setAttribute('aria-selected', j === i && !li.classList.contains('none') ? 'true' : 'false'));
+      [...searchList.children].forEach(li => { if (li.dataset.i !== undefined) li.setAttribute('aria-selected', +li.dataset.i === i ? 'true' : 'false'); });
       if (i >= 0) searchInput.setAttribute('aria-activedescendant', 'player-opt-' + i); else searchInput.removeAttribute('aria-activedescendant');
     }
     function closeSearch() {
-      searchList.hidden = true; searchList.replaceChildren(); searchShown = []; searchActive = -1;
+      searchList.hidden = true; searchList.replaceChildren(); searchShown = []; searchOther = []; searchActive = -1;
       searchInput.setAttribute('aria-expanded', 'false'); searchInput.removeAttribute('aria-activedescendant');
     }
     function chooseSearch(i) {
+      if (i >= searchShown.length) { const href = searchOther[i - searchShown.length]; if (href) window.location.href = href; return; }
       const e = searchShown[i]; if (!e) return;
       const p = PLAYERS[e.row];
       closeSearch();
       lockPlayer(e.pk, p.panel, true);
     }
     searchInput.addEventListener('input', renderSearch);
+    searchInput.addEventListener('focus', () => { OtherCharts.load(warSelect.value); });   // the index is here by the time a name is typed
     searchInput.addEventListener('blur', closeSearch);
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
         if (searchList.hidden) { renderSearch(); return; }
-        const n = searchShown.length; if (!n) return;
+        const n = searchShown.length + searchOther.length; if (!n) return;
         setSearchActive((searchActive + (e.key === 'ArrowDown' ? 1 : n - 1)) % n);
       } else if (e.key === 'Enter') {
         if (!searchList.hidden && searchActive >= 0) { e.preventDefault(); chooseSearch(searchActive); }
       }
     });
     searchList.addEventListener('mousedown', (e) => e.preventDefault());      // the box keeps the focus through a click on the list
-    searchList.addEventListener('click', (e) => { const li = e.target.closest('li[data-i]'); if (li) chooseSearch(+li.dataset.i); });
+    searchList.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return;                  // a club or grid link of an "other charts" row goes where it says
+      const li = e.target.closest('li[data-i]'); if (li) chooseSearch(+li.dataset.i);
+    });
     // Escape: first the list, then the held player
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;

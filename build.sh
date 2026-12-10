@@ -328,7 +328,7 @@ log "step 5/9  validating outputs"
 #    may be the folder itself or a link to the folder git tracks (docs/data): the tables go to
 #    the real folder and a link stays a link. The charts are not installed anywhere tracked:
 #    they stay in the stage and are assembled into build/served below.
-log "step 6/9  installing the data tables ($PUBLIC/data*)"
+log "step 6/9  installing the data tables and the player index ($PUBLIC/data*)"
 for s in $SOURCES; do
   sfx=""; [ "$s" = fg ] && sfx="_fg"
   d="data$sfx"
@@ -337,6 +337,8 @@ for s in $SOURCES; do
   [ ! -d "$home" ] || mv "$home" "$home.old"
   cp -R "$STAGE/$d" "$home"
   rm -rf "$home.old"
+  # the player index of the "Find a player" box, read from this stage's charts (player_index.R)
+  "$RSCRIPT" player_index.R "$STAGE" "$s" "$home/players.json" 2>&1 | tee -a "$LOG/build.log"
 done
 
 # 7. Stamp: the build record the pages take their cache-buster from and the live check reads
