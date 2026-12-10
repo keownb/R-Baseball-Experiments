@@ -194,8 +194,13 @@ divisions <- tribble(
 POSTSEASON_LEVELS <- c("World Series", "Pennant/LCS", "Division Series", "Wild Card")
 POSTSEASON_LINETYPES <- c("World Series" = "solid", "Pennant/LCS" = "dashed",
                           "Division Series" = "dotted", "Wild Card" = "dotdash")
+# What the legend says: the furthest the club got, in words a reader needs no key for
+# (until December 2026 the legend gave the level names above)
+POSTSEASON_LABELS <- c("World Series" = "WS Champs", "Pennant/LCS" = "Won Pennant",
+                       "Division Series" = "Won LDS", "Wild Card" = "Won Wild Card")
 postseason_linetype_scale <- function() {
-  scale_linetype_manual(name = "Postseason", values = POSTSEASON_LINETYPES, breaks = POSTSEASON_LEVELS, drop = TRUE)
+  scale_linetype_manual(name = "Postseason", values = POSTSEASON_LINETYPES, breaks = POSTSEASON_LEVELS,
+                        labels = POSTSEASON_LABELS, drop = TRUE)
 }
 LABEL_SEED <- 1   # ggrepel seed: identical data -> identical files
 

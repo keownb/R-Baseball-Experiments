@@ -363,6 +363,23 @@ generate_team_position_plot <- function(
     )
   }
 
+  # Years away from the club, top players only: a light dashed line carries his total,
+  # flat, from the end of the season he left to the start of the season he came back,
+  # so his stays read as one line with one label (EXPERIMENT 2026-12-09: until then
+  # nothing joined the stays and each stay had a label of its own).
+  top_away <- team_cum %>%
+    filter(is_top, year_gap > 1) %>%
+    mutate(away_from = year_ID - year_gap + SEASON_HALF, away_to = year_ID - SEASON_HALF,
+           away_y = cumWAR - WAR) %>%
+    filter(away_from < away_to)
+  if (nrow(top_away) > 0) {
+    p <- p + geom_segment(
+      data = top_away,
+      aes(x = away_from, xend = away_to, y = away_y, yend = away_y, color = player_category),
+      linewidth = 0.5, linetype = "22", alpha = 0.45, show.legend = FALSE
+    )
+  }
+
   # Award markers
   if (!is.null(award_markers) && nrow(award_markers) > 0) {
     p <- p + switchable("awards", layer_marks, geom_point(
@@ -381,12 +398,13 @@ generate_team_position_plot <- function(
   # --- Labels: the top players' (ggrepel) and the names of the gap-year runs ---
   y_tr  <- if (log_scale) function(y) asinh(y / 2) else identity   # WAR -> the y axis's own units
   y_inv <- if (log_scale) function(t) 2 * sinh(t) else identity
-  # One label per stint of a top player, at the end of its last season. ggrepel
-  # places it: nudged up by TOP_NUDGE axis units, then moved off whatever it hits.
+  # One label per top player, at the end of his last season here (his stays are
+  # joined by the dashed line above). ggrepel places it: nudged up by TOP_NUDGE axis
+  # units, then moved off whatever it hits.
   TOP_NUDGE <- 2
   top_labels <- team_cum %>%
     filter(is_top) %>%
-    group_by(position, player_ID, stint_id) %>%
+    group_by(position, player_ID) %>%
     filter(year_ID == max(year_ID)) %>%
     ungroup() %>%
     mutate(lx = year_ID + SEASON_HALF, ly = cumWAR)
