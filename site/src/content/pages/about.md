@@ -61,8 +61,8 @@ line sits on the tick, in the middle of the season it belongs to. This is ultima
 
 On the grid, a thin dotted line carries a player's total across seasons in which he did
 not play for the franchise (another team, military service, a year lost to injury), and
-his line picks up again at the start of the season he came back. On the team breakdowns
-each unbroken run of seasons is its own line with its own label.
+his line picks up again at the start of the season he came back. On the team breakdowns,
+a player's separate stints with a team share one label, and a light dashed line connects the stints.
 
 **Z-Score Line Width:** When enabled, line thickness encodes how exceptional a
 player's WAR was *relative to their position and era*. For each position and year,
@@ -79,7 +79,7 @@ compared to peers at the same position. A season with no pool of its own (a play
 **♦ Diamonds** mark MVP awards, **▲ triangles** mark Cy Young
 Awards, and **● dots** mark All-Star selections. Postseason overlays add
 a vertical line at each season the franchise won at least one postseason series, styled
-by the biggest one it won (World Series, pennant/LCS, Division Series, Wild Card). A
+by the biggest one it won (WS Champs, Won Pennant, Won LDS, Won Wild Card). A
 pennant from before the LCS era (pre-1969) counts even when the World Series was lost;
 a club that lost its first series gets no line.
 

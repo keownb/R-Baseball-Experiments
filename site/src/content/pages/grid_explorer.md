@@ -20,6 +20,6 @@ intro: >-
 
 **Awards:** Toggles whether MVP, Cy Young, and All-Star awards are shown.
 
-**Postseason:** Toggles whether postseason outcomes are shown; these lines represent the farthest a team got, so an LCS line indicates a team won the LCS for their league and lost the World Series. Teams who lose their first series don’t get a line.
+**Postseason:** Toggles whether postseason outcomes are shown; these lines represent the farthest a team got, so a Won Pennant line indicates a team won its league's pennant (the LCS since 1969) and lost the World Series. Teams who lose their first series don’t get a line.
 
 **Names:** Toggles off top player name labels for better line legibility; mouseovers still work.
