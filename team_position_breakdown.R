@@ -336,6 +336,25 @@ generate_team_position_plot <- function(
     linewidth = 0.7
   )
 
+  # A gap-year player's years away between two of his gap-year runs,
+  # joined like a top player's (light dashes at his total, since 2026-12-09); his runs get one name
+  gap_away <- team_cum %>%
+    filter(!is_top) %>%
+    group_by(position, player_ID) %>%
+    mutate(gb = vapply(year_ID, function(y) any(is_best_ghost & ghost_run_len >= 2 & year_ID < y, na.rm = TRUE), TRUE),
+           ga = vapply(year_ID, function(y) any(is_best_ghost & ghost_run_len >= 2 & year_ID >= y, na.rm = TRUE), TRUE)) %>%
+    ungroup() %>%
+    filter(year_gap > 1, gb, ga) %>%
+    mutate(away_from = year_ID - year_gap + SEASON_HALF, away_to = year_ID - SEASON_HALF, away_y = cumWAR - WAR) %>%
+    filter(away_from < away_to)
+  if (nrow(gap_away) > 0) {
+    p <- p + geom_segment(
+      data = gap_away,
+      aes(x = away_from, xend = away_to, y = away_y, yend = away_y, color = !!GAP_KEY),
+      linewidth = 0.4, linetype = "22", alpha = 0.45, show.legend = FALSE
+    )
+  }
+
   # Top players: z-score segments or constant lines
   if (!is.null(top_segments) && nrow(top_segments) > 0) {
     p <- p + geom_segment(
@@ -451,7 +470,12 @@ generate_team_position_plot <- function(
               # the run's line: where its first season starts, then where each season ends
               path_x = list(c(first(year_ID) - SEASON_HALF, year_ID + SEASON_HALF)),
               path_t = list(y_tr(c(first(cumWAR) - first(WAR), cumWAR))),
-              .groups = "drop")
+              .groups = "drop") %>%
+    # one name per player and position, on his longest gap-year run (the last of equals)
+    group_by(position, player_ID) %>%
+    arrange(desc(last_year - first_year), desc(last_year), .by_group = TRUE) %>%
+    slice(1) %>%
+    ungroup()
   place_name <- function(pos, first_year, last_year, path_x, path_t, name) {
     len <- name_len_pt(name) * y_per_pt
     boxes <- top_boxes[top_boxes$position == pos, , drop = FALSE]
