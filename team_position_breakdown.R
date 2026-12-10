@@ -341,8 +341,10 @@ generate_team_position_plot <- function(
   gap_away <- team_cum %>%
     filter(!is_top) %>%
     group_by(position, player_ID) %>%
-    mutate(gb = vapply(year_ID, function(y) any(is_best_ghost & ghost_run_len >= 2 & year_ID < y, na.rm = TRUE), TRUE),
-           ga = vapply(year_ID, function(y) any(is_best_ghost & ghost_run_len >= 2 & year_ID >= y, na.rm = TRUE), TRUE)) %>%
+    # a season drawn in the gap-year style: part of a run of 2+, or a one-season return drawn like one (gap_return)
+    mutate(drawn_gap = is_best_ghost & (ghost_run_len >= 2 | gap_return),
+           gb = vapply(year_ID, function(y) any(drawn_gap & year_ID < y, na.rm = TRUE), TRUE),
+           ga = vapply(year_ID, function(y) any(drawn_gap & year_ID >= y, na.rm = TRUE), TRUE)) %>%
     ungroup() %>%
     filter(year_gap > 1, gb, ga) %>%
     mutate(away_from = year_ID - year_gap + SEASON_HALF, away_to = year_ID - SEASON_HALF, away_y = cumWAR - WAR) %>%
