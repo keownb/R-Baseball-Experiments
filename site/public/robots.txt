@@ -1,0 +1,5 @@
+# Cloudflare puts its own rules for the whole domain in front of these lines. Those rules turn
+# AI training crawlers away and list Google-Extended with them, the name Google also uses for
+# letting Gemini read a page when someone asks it to. The two lines below allow that here.
+User-agent: Google-Extended
+Allow: /
