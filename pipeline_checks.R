@@ -613,7 +613,8 @@ validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_o
         hits <- tryCatch(svg_vlines_at_year(svg, max_year), error = function(e) { rep <<- .add(rep, "fail", paste("svg parse:", conditionMessage(e))); NULL })
         rep <- check(rep, !is.null(hits) && nrow(hits) >= 1 && any(!hits$dashed),
                      sprintf("[%s] %s breakdown shows a solid %d World Series line (%d vlines found)", src, ws_winner, max_year, if (is.null(hits)) 0 else nrow(hits)))
-        rep <- check(rep, grepl("World Series", svg, fixed = TRUE), sprintf("[%s] %s breakdown legend lists World Series", src, ws_winner))
+        ws_key <- POSTSEASON_LABELS[["World Series"]]   # the legend's words for it (since December 2026 "WS Champs")
+        rep <- check(rep, grepl(ws_key, svg, fixed = TRUE), sprintf("[%s] %s breakdown legend lists %s", src, ws_winner, ws_key))
       }
       g <- file.path(dirs$plots, sprintf("all_1901.%s", PLOT_EXT))
       if (file.exists(g)) {
