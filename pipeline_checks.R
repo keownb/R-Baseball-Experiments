@@ -561,9 +561,12 @@ validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_o
         else if (n != drew[[ly]]) problems <- c(problems, sprintf("%s layer holds %d elements, the plot drew %d", ly, n, drew[[ly]]))
       }
       if (grepl("^plots", basename(dirname(f)))) {
-        # facet strips: bold, team-coloured, a three-letter code (whatever font the device used)
-        strips <- regmatches(svg, gregexpr("font-weight: bold;fill: #[0-9A-Fa-f]{6}; font-family: [^;']+;' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>[A-Z]{3}</text>", svg, perl = TRUE))[[1]]
-        if (length(unique(sub(".*>([A-Z]{3})</text>$", "\\1", strips))) != 30) problems <- c(problems, "not 30 facets")
+        # facet strips: bold, 14 px, team-coloured, the club's nickname (whatever font the device
+        # used): each of the 30 once; and the six division tags, each once
+        strips <- regmatches(svg, gregexpr("font-size: 14\\.00px; font-weight: bold;fill: #[0-9A-Fa-f]{6}; font-family: [^;']+;' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>[^<]*</text>", svg, perl = TRUE))[[1]]
+        if (!identical(sort(sub(".*>([^<]*)</text>$", "\\1", strips)), sort(unname(TEAM_NICKNAMES)))) problems <- c(problems, "not 30 facets")
+        tags <- regmatches(svg, gregexpr(sprintf("font-size: %.2fpx; font-weight: bold;fill: %s; font-family: [^;']+;' textLength='[0-9.]+px' lengthAdjust='spacingAndGlyphs'>[^<]*</text>", DIVISION_TAG_SIZE, DIVISION_TAG_COLOUR), svg, perl = TRUE))[[1]]
+        if (!identical(sort(sub(".*>([^<]*)</text>$", "\\1", tags)), sort(unique(unname(DIVISION_TAGS))))) problems <- c(problems, "not the six division tags")
       }
       if (length(problems)) sprintf("%s (%s)", basename(f), paste(problems, collapse = ", ")) else NULL
     }
@@ -619,13 +622,13 @@ validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_o
       g <- file.path(dirs$plots, sprintf("all_1901.%s", PLOT_EXT))
       if (file.exists(g)) {
         svg <- readChar(g, file.info(g)$size, useBytes = TRUE)
-        hits <- tryCatch(svg_vlines_at_year(svg, max_year, strip = ws_winner), error = function(e) { rep <<- .add(rep, "fail", paste("svg parse:", conditionMessage(e))); NULL })
+        hits <- tryCatch(svg_vlines_at_year(svg, max_year, strip = TEAM_NICKNAMES[[ws_winner]]), error = function(e) { rep <<- .add(rep, "fail", paste("svg parse:", conditionMessage(e))); NULL })
         rep <- check(rep, !is.null(hits) && nrow(hits) >= 1 && any(!hits$dashed),
                      sprintf("[%s] all_1901 facet %s shows a solid %d line", src, ws_winner, max_year))
         # every franchise that won a series this postseason has a line in its facet
         miss <- character(0)
         for (fc in series_winners) {
-          h <- tryCatch(svg_vlines_at_year(svg, max_year, strip = fc), error = function(e) NULL)
+          h <- tryCatch(svg_vlines_at_year(svg, max_year, strip = TEAM_NICKNAMES[[fc]]), error = function(e) NULL)
           if (is.null(h) || nrow(h) == 0) miss <- c(miss, fc)
         }
         rep <- check(rep, length(miss) == 0, sprintf("[%s] all_1901 marks %d for every series winner (missing: %s)", src, max_year,

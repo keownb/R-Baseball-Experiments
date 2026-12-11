@@ -114,6 +114,18 @@ The zoom library (Panzoom 4.5.1, MIT licence) is served by the site itself from
 `site/public/vendor/`, not from a CDN, so the chart pages run no script from another
 host. `SITE_LIBRARIES` in `pipeline_jobs.R` names the file and its checksum.
 
+### Panel titles on the grid
+
+A grid panel is titled with the club's nickname (`TEAM_NICKNAMES` in
+`franchise_war_functions.R`), and the first panel of each row carries a small
+grey tag with the row's division on the title's line (`DIVISION_TAGS`; the
+rows are the divisions as long as all 30 clubs are drawn, and a chart with a
+club missing gets no tags). Only the printed title is the nickname: the facet
+variable, the chart's table of players (`"panels":["HOU",...]`), the data
+tables and the pages' links keep the three-letter code, and the page finds
+the club under a click by the panel's place in the grid, not by its title.
+The output check holds every grid chart to the 30 nicknames and six tags.
+
 ### Labels and names
 
 ggrepel places the top players' labels, and it knows only the labels and the

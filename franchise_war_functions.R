@@ -187,6 +187,58 @@ divisions <- tribble(
 .strip_text_elems <- lapply(primary_colors[.strip_franchise_order], function(col) {
   element_text(face = "bold", size = 14, colour = col)
 })
+
+# WHAT THE GRID PRINTS ABOVE A PANEL (since December 2026): the club's nickname, where the
+# three-letter code stood until then, and on the first panel of each row a small grey tag
+# with the row's division at the panel's left edge, on the title's own line. Only the
+# printed title changed: the panels are still drawn by the code (the facet variable, the
+# chart's table of players, the data tables, the pages' links all keep it), and whatever
+# looks a panel up by its printed title asks for TEAM_NICKNAMES[[code]].
+TEAM_NICKNAMES <- c(
+  HOU = "Astros", LAA = "Angels", OAK = "Athletics", SEA = "Mariners", TEX = "Rangers",
+  CHW = "White Sox", CLE = "Guardians", DET = "Tigers", KCR = "Royals", MIN = "Twins",
+  BAL = "Orioles", BOS = "Red Sox", NYY = "Yankees", TBR = "Rays", TOR = "Blue Jays",
+  ARI = "Diamondbacks", COL = "Rockies", LAD = "Dodgers", SDP = "Padres", SFG = "Giants",
+  CHC = "Cubs", CIN = "Reds", MIL = "Brewers", PIT = "Pirates", STL = "Cardinals",
+  ATL = "Braves", MIA = "Marlins", NYM = "Mets", PHI = "Phillies", WSN = "Nationals")
+stopifnot(setequal(names(TEAM_NICKNAMES), .strip_franchise_order), !anyDuplicated(TEAM_NICKNAMES))
+# "AL WEST", ... by club; the grid's rows are the divisions, five clubs each
+DIVISION_TAGS <- setNames(toupper(paste(divisions$league, divisions$division)), divisions$franchise)
+DIVISION_TAG_SIZE <- 9.5; DIVISION_TAG_COLOUR <- "#6B6B6B"
+GRID_COLUMNS <- 5
+
+# A panel title that also carries its row's division tag: a text element like any other
+# (same grob, same height, so the panels stand where they stood), with one more text drawn
+# at the strip's left edge on the title's baseline.
+element_division_title <- S7::new_class("element_division_title", parent = ggplot2::element_text,
+  properties = list(division = S7::class_character))
+element_grob.element_division_title <- function(element, label = "", ...) {
+  grob <- NextMethod()
+  title <- grob$children[[1]]
+  if (!inherits(grob, "titleGrob") || !inherits(title, "text")) stop("division tag: the panel title is not drawn as expected")
+  tag <- grid::textGrob(element@division, x = grid::unit(0, "npc"), y = title$y - 0.5 * grid::unit(1, "grobheight", title),
+    hjust = 0, vjust = 0, gp = grid::gpar(fontsize = DIVISION_TAG_SIZE, fontface = "bold", col = DIVISION_TAG_COLOUR,
+                                          fontfamily = title$gp$fontfamily))
+  grid::addGrob(grob, tag)
+}
+registerS3method("element_grob", "element_division_title", element_grob.element_division_title, envir = asNamespace("ggplot2"))
+
+# The title elements of the panels a chart draws, in the grid's order. With all 30 clubs
+# the rows are the six divisions and the first panel of each row gets the division's tag;
+# a chart with a club missing has rows that are no divisions, so it gets no tags.
+strip_title_elements <- function(franchises) {
+  shown <- intersect(.strip_franchise_order, franchises)
+  elems <- .strip_text_elems[shown]
+  if (length(shown) == length(.strip_franchise_order)) {
+    for (i in seq(1, length(shown), by = GRID_COLUMNS)) {
+      row <- shown[i:(i + GRID_COLUMNS - 1)]
+      if (length(unique(DIVISION_TAGS[row])) != 1) stop("grid rows are not the divisions: ", paste(row, collapse = " "))
+      elems[[i]] <- element_division_title(face = "bold", size = 14, colour = primary_colors[[shown[i]]],
+                                           division = DIVISION_TAGS[[shown[i]]])
+    }
+  }
+  elems
+}
 # Postseason line types: the biggest series the club won that October. A club that
 # lost its first series gets no line. Before 1969 the pennant was decided by the
 # regular season, so a World Series loser from those years counts as a pennant winner,
@@ -858,8 +910,9 @@ generate_franchise_war_plot <- function(
   p <- p +
     scale_color_manual(values = primary_colors, guide = "none") +
     scale_x_continuous(breaks = x_breaks) +
-    ggh4x::facet_wrap2(~ factor(franchise, levels = .strip_franchise_order), ncol = 5, axes = "x",
-      strip = ggh4x::strip_themed(text_x = .strip_text_elems[intersect(.strip_franchise_order, unique(top_plot_data$franchise))])) +
+    ggh4x::facet_wrap2(~ factor(franchise, levels = .strip_franchise_order), ncol = GRID_COLUMNS, axes = "x",
+      labeller = as_labeller(TEAM_NICKNAMES),
+      strip = ggh4x::strip_themed(text_x = strip_title_elements(unique(top_plot_data$franchise)))) +
     coord_cartesian(xlim = c(x_min, x_max), ylim = c(0, ceiling(max(top_plot_data$cumWAR_franchise, na.rm = TRUE) * 1.1 / 5) * 5)) +
     theme_minimal() +
     theme(
