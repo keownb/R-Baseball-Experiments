@@ -298,6 +298,8 @@
 
       // Update era info
       eraInfoDiv.textContent = eraInfo[era];
+      // The 1876 view with the postseason lines on: a line over the chart says they are crowded
+      document.getElementById('era-warning').hidden = !(era === '1876' && showPostseason);
 
       // Update URL without adding history entry
       const params = new URLSearchParams();
