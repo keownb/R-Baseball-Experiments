@@ -102,7 +102,7 @@ or more.
     <h3>Franchise WAR Grid Explorer</h3>
     <p>
       The 30-team grid view. See all franchises side by side, filter by position
-      (C, 1B, 2B, SS, 3B, OF, SP, RP) and era (1901–present). Toggle award
+      (C, 1B, 2B, SS, 3B, OF, SP, RP) and era (1876–present). Toggle award
       markers and postseason indicators.
     </p>
     <span class="arrow">Open Explorer →</span>

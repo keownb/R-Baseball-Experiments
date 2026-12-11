@@ -1,7 +1,7 @@
 
     const eraInfo = {
       '1876': 'National League founded (1876). Eight of today\'s franchises go back before 1901; each starts in its first season.',
-      '1901': 'Modern era begins (1901). Includes all historical franchises mapped to their current names.',
+      '1901': 'Modern era begins (1901): the American League joins the National. Franchises are shown under their current names.',
       '1961': 'First expansion (1961): Angels and new Senators (→ Rangers) join. Astros & Mets follow in 1962.',
       '1969': 'Divisional play begins (1969): Padres, Expos (→ Nationals), Pilots (→ Brewers), Royals join.',
       '1977': 'AL expansion (1977): Mariners and Blue Jays join, completing the 14-team AL.',
