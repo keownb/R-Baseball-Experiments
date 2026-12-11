@@ -575,7 +575,8 @@ generate_franchise_war_plot <- function(
     show_postseason = FALSE,
     layer_marks = FALSE,     # TRUE for the site's SVGs: see SWITCHABLE LAYERS
     label_record = NULL,     # note where the labels are drawn, under this key (label_repair.R)
-    label_spots = NULL       # where to draw each label instead of laying them out: see settle_labels() in label_repair.R
+    label_spots = NULL,      # where to draw each label instead of laying them out: see settle_labels() in label_repair.R
+    label_nudge_y = GRID_LABEL_NUDGE   # where ggrepel starts each label: this much WAR above the end of its line
 ) {
   
   war_data <- war_data %>% mutate(franchise = franchise_map(team_ID, year_ID))
@@ -843,7 +844,7 @@ generate_franchise_war_plot <- function(
     data = label_rows, mapping = label_aes,
     size = 2.2, fill = alpha("white", 0.85), label.size = 0,
     segment.size = 0.3, segment.alpha = 0.5,
-    max.overlaps = Inf, max.time = 5, nudge_y = 3,
+    max.overlaps = Inf, max.time = 5, nudge_y = label_nudge_y,
     box.padding = 0.15, point.padding = 0.1,
     min.segment.length = 0.2, seed = LABEL_SEED, record = label_record
   ))
@@ -934,10 +935,33 @@ GRID_CONNECTORS <- connector_rule(min.segment.length = 0.2, point.padding = 0.1)
 # drawing, or at its new place if it had to move. last_resort: whether a label that
 # clips another label's name may move onto a line to free it (LAST_RESORT_VIEWS in
 # pipeline_jobs.R).
+#
+# An era that starts before CROWDED_ERA_BEFORE (the 1876 era) is laid out several times,
+# ggrepel starting the labels higher above their lines each time (CROWDED_ERA_NUDGES; the
+# first is the nudge of every other chart), and each panel keeps the layout that costs it
+# least (panel_layout_cost() in label_repair.R; the first one where two cost the same). On
+# an x axis of 150 years the clubs of the expansion years have their whole history in the
+# right fifth of their panel, lines, markers and labels on top of one another, with the
+# room above them empty: a higher start often lays such a panel out clean, at the price
+# of longer connectors, which the cost counts. Every other era is laid out once, as before.
+GRID_LABEL_NUDGE <- 3
+CROWDED_ERA_BEFORE <- 1900
+CROWDED_ERA_NUDGES <- c(GRID_LABEL_NUDGE, 6, 10, 15, 20)
 generate_franchise_war_plot_settled <- function(..., width = 20, height = 24, last_resort = FALSE) {
-  key <- new_label_key()
-  p <- generate_franchise_war_plot(..., label_record = key)
-  spots <- settle_labels(p, key, width, height, id_cols = c("franchise", "player_ID"), seg = GRID_CONNECTORS, last_resort = last_resort)
+  start_year <- list(...)$start_year
+  nudges <- if (!is.null(start_year) && start_year < CROWDED_ERA_BEFORE) CROWDED_ERA_NUDGES else GRID_LABEL_NUDGE
+  spots <- NULL
+  for (nudge in nudges) {
+    key <- new_label_key()
+    p <- if (length(nudges) > 1) generate_franchise_war_plot(..., label_record = key, label_nudge_y = nudge) else generate_franchise_war_plot(..., label_record = key)
+    s <- settle_labels(p, key, width, height, id_cols = c("franchise", "player_ID"), seg = GRID_CONNECTORS, last_resort = last_resort,
+                       with_cost = length(nudges) > 1)
+    if (is.null(s)) break
+    if (is.null(spots)) { spots <- s; next }
+    if (!identical(s[c("franchise", "player_ID")], spots[c("franchise", "player_ID")])) stop("generate_franchise_war_plot_settled: two layouts of one chart do not hold the same labels")
+    better <- s$layout_cost < spots$layout_cost                      # a panel's rows all carry the panel's cost
+    spots[better, ] <- s[better, ]
+  }
   if (is.null(spots)) return(generate_franchise_war_plot(...))      # a chart without labels
   p2 <- generate_franchise_war_plot(..., label_spots = spots)
   attr(p2, "labels_moved") <- sum(spots$moved)

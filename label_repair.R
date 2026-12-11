@@ -743,6 +743,56 @@ repair_panel_labels <- function(L, anchors, marks, cl, seg, zero_y, conn, names 
 }
 
 # =============================================================================
+# WHAT A PANEL'S LAYOUT COSTS
+# =============================================================================
+# For choosing between two layouts of the same panel (generate_franchise_war_plot_settled()
+# in franchise_war_functions.R): what the labels of a panel hide or run through where they
+# stand, counted the way the site's QA counts it (qa/checks/outcomes.py), each weighted
+# by how much it harms the chart. The weights make a longer connector dear: a layout wins
+# by uncovering markers and lines only where it does not pay for that with connectors
+# through other labels or labels far from their lines.
+#   gold, dot           MVP and Cy Young markers, All-Star dots with a label over them
+#   hidden              labels with part of their name under another label
+#   on_line             labels with a player line under or against them
+#   link_meets          places where a connector touches or crosses another player's line or another connector
+#   link_through_label  connectors through another label; link_through_marker: through a marker that is not their own
+#   below_zero          labels reaching below the zero line
+#   long_link           connectors longer than LONG_LINK_PT
+LAYOUT_COST <- c(gold = 3, dot = 1, hidden = 5, on_line = 0.5, link_meets = 2, link_through_label = 4,
+                 link_through_marker = 2, below_zero = 1, long_link = 3)
+LONG_LINK_PT <- 25
+# L: the label boxes where they stand; anchors: their points; marks: what is drawn in the
+# panel, its labels as first drawn (.svg_panel_marks()); conn: each label's connector (NULL for none)
+panel_layout_cost <- function(L, anchors, marks, zero_y, conn) {
+  n <- c(gold = 0, dot = 0, hidden = 0, on_line = 0, link_meets = 0, link_through_label = 0, link_through_marker = 0, below_zero = 0, long_link = 0)
+  under <- .markers_under(L, marks)
+  n["gold"] <- under[["gold"]]; n["dot"] <- under[["dots"]]
+  n["hidden"] <- sum(.label_overlaps(L, marks$label_letters + (L - marks$labels))[, "clips"])
+  n["below_zero"] <- sum(L[, 4] > zero_y + 0.5)
+  all_lines <- rbind(marks$lines, marks$dotted)
+  line_half <- c(marks$line_w, marks$dotted_w) / 2
+  link_half <- (if (is.finite(.link_width(marks))) .link_width(marks) else 0.64) / 2
+  M <- marks$markers
+  for (i in seq_len(nrow(L))) {
+    if (any(.lengths_inside(L[i, ], all_lines, line_half + LABEL_EDGE_PT + LINE_WHITE_PT) > 0.5)) n["on_line"] <- n["on_line"] + 1
+    cn <- conn[[i]]
+    if (is.null(cn)) next
+    a <- anchors[i, ]
+    if (nrow(all_lines) > 0) {
+      end_near <- function(k) sqrt((all_lines[, k] - a[1])^2 + (all_lines[, k + 1] - a[2])^2) < OWN_LINE_END_PT
+      met <- !.whole_lines(all_lines, end_near(1) | end_near(3)) & .segment_gaps(cn, all_lines) < line_half + link_half - LINK_TOUCH_PT
+      n["link_meets"] <- n["link_meets"] + .places(all_lines[met, , drop = FALSE])
+    }
+    n["link_meets"] <- n["link_meets"] + sum(.segment_gaps(cn, .bind_connectors(conn[-i])) < 2 * link_half - LINK_TOUCH_PT)
+    n["link_through_label"] <- n["link_through_label"] + .connector_crosses(cn, L[-i, , drop = FALSE])
+    not_own <- !(M[, 1] - 1 <= a[1] & a[1] <= M[, 3] + 1 & M[, 2] - 1 <= a[2] & a[2] <= M[, 4] + 1)
+    n["link_through_marker"] <- n["link_through_marker"] + .connector_crosses(cn, M[not_own, , drop = FALSE])
+    if (sqrt((cn[1, 3] - cn[1, 1])^2 + (cn[1, 4] - cn[1, 2])^2) > LONG_LINK_PT) n["long_link"] <- n["long_link"] + 1
+  }
+  sum(n * LAYOUT_COST[names(n)])
+}
+
+# =============================================================================
 # A DRAWN CHART'S LABELS, PANEL BY PANEL
 # =============================================================================
 # Draw chart p (built with label_record = key) to a scratch file and return, for each
@@ -837,7 +887,9 @@ read_drawn_labels <- function(p, key, width, height, seg) {
 # last_resort: whether a label that clips another's name may move onto a line to free it).
 # Returns one row per label: the id columns, fx, fy (where to draw it) and whether it
 # moved; NULL if the chart has no labels.
-settle_labels <- function(p, key, width, height, id_cols, seg, last_resort = FALSE) {
+# with_cost: also what each panel's layout costs after the moves (panel_layout_cost()), as
+# the column layout_cost, the same on every row of a panel.
+settle_labels <- function(p, key, width, height, id_cols, seg, last_resort = FALSE, with_cost = FALSE) {
   panels <- read_drawn_labels(p, key, width, height, seg)
   out <- list()
   for (pn in panels) {
@@ -848,7 +900,8 @@ settle_labels <- function(p, key, width, height, id_cols, seg, last_resort = FAL
     dx <- (res$labels[, 1] - pn$marks$labels[, 1]); dy <- (res$labels[, 2] - pn$marks$labels[, 2])
     here$fx <- here$fx + dx / cl$w; here$fy <- here$fy - dy / cl$h
     here$moved <- res$moved; here$moved_pt <- sqrt(dx^2 + dy^2)
-    out[[length(out) + 1]] <- here[, c(id_cols, "fx", "fy", "moved", "moved_pt")]
+    if (with_cost) here$layout_cost <- panel_layout_cost(res$labels, cbind(here$px, here$py), pn$marks, pn$zero_y, res$connectors)
+    out[[length(out) + 1]] <- here[, c(id_cols, "fx", "fy", "moved", "moved_pt", if (with_cost) "layout_cost")]
   }
   if (length(out) == 0) NULL else do.call(rbind, out)
 }

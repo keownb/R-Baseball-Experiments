@@ -155,6 +155,15 @@ cover an All-Star dot.
   whose it is, a name has only its place), and a name is moved off a label's
   connector. A name is never put under a label: where the label has no clean
   place to go, the name stands above it.
+- The grid's 1876 era is laid out five times, ggrepel starting the labels 3
+  (as on every other chart), 6, 10, 15 and 20 WAR above the ends of their
+  lines, each time with the moves above, and every panel keeps the layout
+  that costs it least (`panel_layout_cost()` in `label_repair.R`; the first
+  where two cost the same). On an x axis of 150 years the clubs of the
+  expansion years have their whole history in the right fifth of their
+  panel, with the room above it empty. The cost makes long connectors and
+  connectors through other labels dear, so a higher layout wins only where
+  it uncovers markers and lines without them. No other era is touched.
 
 The chart is built again with every label's place given, so nothing is laid
 out a second time: what is drawn is ggrepel's own label, box and connector at
