@@ -157,6 +157,7 @@ Known issues and possible quibbles:
   historically thin positions (DH before universal DH, early relief pitching) should be
   interpreted with some caution.
 - The Athletics (Sacramento from 2025) remain under the OAK code throughout.
+- There's no DH filter on the 30 team page. Since many of the teams have almost no history, its not useful. Players who are classified as DH on team pages are assigned to the fielding position where they played the most games for that team.
 - I have not exhaustively checked every graph for errors. If you see something that looks off, please let me know.
 
 </div>
