@@ -15,7 +15,7 @@
 # Output: {"v":1,"src":..,"p":[[id, name, war, clubs, views], ...]}, players by WAR, most first.
 # war: his WAR with his best club (summed over his positions there); clubs: his clubs on the
 # team pages, most WAR first, space-separated; views: one grid position and the eras he is on
-# it, "of 1901 1961" ("" if none). A build that reads fewer charts than it should, or a chart without a player table,
+# it, "of 1876 1901 1961" ("" if none). A build that reads fewer charts than it should, or a chart without a player table,
 # stops here.
 suppressPackageStartupMessages(library(jsonlite))
 args <- commandArgs(TRUE)
@@ -36,7 +36,7 @@ entities <- function(f) {
 team_files <- Sys.glob(file.path(stage, paste0("team_breakdowns", sfx), "*_linear_const.svg"))
 grid_files <- Sys.glob(file.path(stage, paste0("plots", sfx), "*.svg"))
 if (length(team_files) != 30) stop("expected 30 team charts, found ", length(team_files))
-if (length(grid_files) != 66) stop("expected 66 grid charts, found ", length(grid_files))
+if (length(grid_files) != 77) stop("expected 77 grid charts, found ", length(grid_files))
 
 team <- do.call(rbind, lapply(team_files, function(f) {
   e <- entities(f)

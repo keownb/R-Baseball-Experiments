@@ -678,8 +678,10 @@ generate_franchise_war_plot <- function(
     x_breaks <- seq(2000, last_decade, 10)
   } else if (start_year >= 1960) {
     x_breaks <- seq(1980, last_decade, 20)
-  } else {
+  } else if (start_year >= 1900) {
     x_breaks <- seq(1920, last_decade, 40)
+  } else {
+    x_breaks <- seq(1880, last_decade, 40)
   }
   
   # --- Z-score segments for variable width ---

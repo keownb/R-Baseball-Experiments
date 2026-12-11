@@ -12,7 +12,7 @@ Two interactive pages show pre-rendered SVGs, chosen by filename:
 
 - `plots/{pos}_{era}.svg` — the 30-team grid explorer
   (`/war_explorer`); `pos` is `all`, `batters`, `pitchers`, `c`, `1b`, `2b`, `ss`,
-  `3b`, `of`, `sp`, `rp`; `era` is 1901, 1961, 1969, 1977, 1993 or 1998
+  `3b`, `of`, `sp`, `rp`; `era` is 1876, 1901, 1961, 1969, 1977, 1993 or 1998
 - `team_breakdowns/{TEAM}_{linear|log}_{const|zscore}.svg`
   — one team, nine position panels (`/team_breakdown`)
 - `data/{pos}_{era}.csv` — the top-5 table behind each grid view

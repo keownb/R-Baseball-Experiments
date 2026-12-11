@@ -15,7 +15,12 @@
 # them with CSS. Until December 2026 each overlay combination was a file of its
 # own ({name}_awards.svg, _postseason.svg, _all.svg), four times as many files.
 
-PIPELINE_ERAS <- c(1901, 1961, 1969, 1977, 1993, 1998)
+# 1876 is the first season any of the 30 franchises has under franchise_map() (ATL and CHC;
+# CIN, PIT and STL 1882, PHI and SFG 1883, LAD 1884). 1901 stays the pages' default era.
+PIPELINE_ERAS <- c(1876, 1901, 1961, 1969, 1977, 1993, 1998)
+# The eras that had charts while every overlay combination was a file of its own: only their
+# charts have old addresses to redirect (old_chart_redirects() below).
+ERAS_WITH_OLD_ADDRESSES <- c(1901, 1961, 1969, 1977, 1993, 1998)
 
 GRID_POSITIONS <- list(
   all      = list(source = "combined", filter = NULL, label = "All Players"),
@@ -146,6 +151,7 @@ old_chart_redirects <- function(sources = WAR_SOURCES) {
   lines <- character(0)
   for (src in sources) for (j in c(grid_jobs(src, ""), breakdown_jobs(src, ""))) {
     if (!grepl("\\.svg$", j$fname)) next
+    if (!is.null(j$era) && !(j$era %in% ERAS_WITH_OLD_ADDRESSES)) next
     lines <- c(lines, sprintf("%s%s.svg %s 301", sub("\\.svg$", "", j$fname), OLD_OVERLAY_SUFFIXES, j$fname))
   }
   c("# Old chart addresses (one file per overlay combination, until December 2026) -> the chart",
