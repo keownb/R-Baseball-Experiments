@@ -93,6 +93,8 @@ select:hover, select:focus { border-color: var(--accent); outline: none; }
 .checkbox-group { display: flex; align-items: center; gap: 6px; }
 .checkbox-group input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; }
 .checkbox-group label { font-size: 14px; color: var(--ink); cursor: pointer; }
+/* the switches wrap to the next line as one group, never one alone */
+.controls .switches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .controls .spacer { flex: 1 1 auto; }
 .reset-btn {
   font: inherit;
