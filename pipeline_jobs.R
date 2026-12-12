@@ -18,9 +18,6 @@
 # 1876 is the first season any of the 30 franchises has under franchise_map() (ATL and CHC;
 # CIN, PIT and STL 1882, PHI and SFG 1883, LAD 1884). 1901 stays the pages' default era.
 PIPELINE_ERAS <- c(1876, 1901, 1961, 1969, 1977, 1993, 1998)
-# The eras that had charts while every overlay combination was a file of its own: only their
-# charts have old addresses to redirect (old_chart_redirects() below).
-ERAS_WITH_OLD_ADDRESSES <- c(1901, 1961, 1969, 1977, 1993, 1998)
 
 GRID_POSITIONS <- list(
   all      = list(source = "combined", filter = NULL, label = "All Players"),
@@ -138,27 +135,6 @@ expected_files <- function(src, root = "build/stage", ext = "svg") {
   vapply(c(grid_jobs(src, root, ext), breakdown_jobs(src, root, ext)),
          function(j) j$fname, character(1))
 }
-
-# Until December 2026 every overlay combination of a chart was a file of its own:
-# {name}_awards.svg, {name}_postseason.svg and {name}_all.svg beside {name}.svg. Those
-# addresses answer with a redirect to the one file that now holds every overlay, so a
-# link or an embedded image from before still shows the chart. Cloudflare reads the
-# rules from _redirects when the site is deployed (it does not serve the file itself).
-# The file is kept in site/public/, from where the pages' build copies it into
-# site/dist/; the output check compares the built copy with these lines.
-OLD_OVERLAY_SUFFIXES <- c("_awards", "_postseason", "_all")
-old_chart_redirects <- function(sources = WAR_SOURCES) {
-  lines <- character(0)
-  for (src in sources) for (j in c(grid_jobs(src, ""), breakdown_jobs(src, ""))) {
-    if (!grepl("\\.svg$", j$fname)) next
-    if (!is.null(j$era) && !(j$era %in% ERAS_WITH_OLD_ADDRESSES)) next
-    lines <- c(lines, sprintf("%s%s.svg %s 301", sub("\\.svg$", "", j$fname), OLD_OVERLAY_SUFFIXES, j$fname))
-  }
-  c("# Old chart addresses (one file per overlay combination, until December 2026) -> the chart",
-    "# that now holds every overlay. Written by write_old_chart_redirects() in pipeline_jobs.R.",
-    lines)
-}
-write_old_chart_redirects <- function(root = "site/public") writeLines(old_chart_redirects(), file.path(root, "_redirects"))
 
 # Files the pages load that no render writes: they are kept in site/public/ and deployed
 # with the pages. The zoom library (Panzoom 4.5.1, MIT licence) came from a CDN until December 2026;

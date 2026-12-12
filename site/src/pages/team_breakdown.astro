@@ -1,11 +1,13 @@
 ---
 // Team Position Breakdown. Intro and "About this view" fold: src/content/pages/team_breakdown.md.
-// The script is src/scripts/team_breakdown.js, put into the page as it is.
+// The scripts are put into the page as they are: src/scripts/chart_viewer.js (the viewer both
+// chart pages share), then src/scripts/team_breakdown.js (this page's own part).
 import Layout from '../layouts/Layout.astro';
 import { stamp, stamped } from '../lib/build';
 import { pageText } from '../lib/texts';
 import script from '../scripts/team_breakdown.js?raw';
 import otherCharts from '../scripts/other_charts.js?raw';   // the Find a player box's "On other charts" rows
+import chartViewer from '../scripts/chart_viewer.js?raw';   // the chart viewer both chart pages share
 
 const { text, Content } = await pageText('team_breakdown');
 if (!text.data.intro) throw new Error('src/content/pages/team_breakdown.md needs an intro');
@@ -228,5 +230,6 @@ if (!text.data.intro) throw new Error('src/content/pages/team_breakdown.md needs
   </footer>
   </div>
   <script is:inline set:html={stamped(otherCharts)}></script>
+  <script is:inline set:html={chartViewer}></script>
   <script is:inline set:html={stamped(script)}></script>
 </Layout>
