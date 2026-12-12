@@ -109,7 +109,7 @@
       ['ATL','MIA','NYM','PHI','WSN'],  // NL East
     ];
     const GRID_NAMES = {
-      HOU:'Houston Astros', LAA:'Los Angeles Angels', OAK:'Oakland Athletics',
+      HOU:'Houston Astros', LAA:'Los Angeles Angels', OAK:'Athletics',
       SEA:'Seattle Mariners', TEX:'Texas Rangers', CHW:'Chicago White Sox',
       CLE:'Cleveland Guardians', DET:'Detroit Tigers', KCR:'Kansas City Royals',
       MIN:'Minnesota Twins', BAL:'Baltimore Orioles', BOS:'Boston Red Sox',

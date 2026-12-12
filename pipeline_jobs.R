@@ -57,7 +57,7 @@ TEAMS <- c(
   TBR = "Tampa Bay Rays", TOR = "Toronto Blue Jays", CHW = "Chicago White Sox",
   CLE = "Cleveland Guardians", DET = "Detroit Tigers", KCR = "Kansas City Royals",
   MIN = "Minnesota Twins", HOU = "Houston Astros", LAA = "Los Angeles Angels",
-  OAK = "Oakland Athletics", SEA = "Seattle Mariners", TEX = "Texas Rangers",
+  OAK = "Athletics", SEA = "Seattle Mariners", TEX = "Texas Rangers",
   ATL = "Atlanta Braves", MIA = "Miami Marlins", NYM = "New York Mets",
   PHI = "Philadelphia Phillies", WSN = "Washington Nationals", CHC = "Chicago Cubs",
   CIN = "Cincinnati Reds", MIL = "Milwaukee Brewers", PIT = "Pittsburgh Pirates",
