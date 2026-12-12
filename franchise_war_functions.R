@@ -1,6 +1,5 @@
 # franchise_war_functions.R
 # Core functions and data for WAR visualizations
-# Edit look/feel here, then test in franchise_war_analysis.R
 
 # =============================================================================
 # PACKAGES

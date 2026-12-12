@@ -54,17 +54,11 @@ data_cache/br_*.txt
 !.env.example
 
 # Rendered charts are not versioned: build.sh renders them into build/stage and uploads
-# them to the R2 bucket. The four folders below are this machine's copies in the layout
-# from before December 2026, when docs/ was the deployed folder.
-docs/plots/
-docs/plots_fg/
-docs/team_breakdowns/
-docs/team_breakdowns_fg/
+# them to the R2 bucket.
 
 # build.sh's staging area, logs, render manifests and the assembled site (build/served);
 # site/public/build.json is versioned
 build/
-docs/build/
 
 # The Astro site in site/: installed packages, the built pages, Astro's and wrangler's caches
 site/node_modules/
