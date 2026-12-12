@@ -25,13 +25,14 @@
 #   site/src/        the pages' sources (Astro), the About texts and the blog (Markdown)
 #   site/public/     files served as they are: data/, data_fg/ and build.json (written by this
 #                    script), vendor/, _redirects (write_old_chart_redirects() in pipeline_jobs.R).
-#                    Each is either the tracked file itself or a link to where git tracks it
-#                    (docs/): this script writes through a link and never replaces one.
+#                    Where one of them is a link, this script writes through it and never
+#                    replaces it.
 #   site/dist/       what `npm run build` makes of the two: pages + everything in public/. Not tracked.
 #   build/stage/     one build's rendered output (charts, PNG previews, data tables, manifests)
 #   build/served/    site/dist/ + the four chart folders + build/manifest_*.json: byte for byte
 #                    what the live site serves once the charts are synced and the pages deployed.
-#                    This is the folder QA grades (--candidate) and the live checks compare with.
+#                    This is the folder that is verified before a deploy and that the live
+#                    checks compare with.
 #                    Not tracked; kept between builds (a --br-only build takes the other
 #                    source's charts from it).
 #   R2 bucket        baseball-charts: plots/, plots_fg/, team_breakdowns/, team_breakdowns_fg/
@@ -325,7 +326,7 @@ log "step 5/9  validating outputs"
 
 # 6. Install the staged data tables where the pages' build takes them from (old dir is moved
 #    aside first, then removed). They are tracked and go live with the pages. site/public/data
-#    may be the folder itself or a link to the folder git tracks (docs/data): the tables go to
+#    may be the folder itself or a link to another folder: the tables go to
 #    the real folder and a link stays a link. The charts are not installed anywhere tracked:
 #    they stay in the stage and are assembled into build/served below.
 log "step 6/9  installing the data tables and the player index ($PUBLIC/data*)"

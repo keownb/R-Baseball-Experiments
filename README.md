@@ -21,7 +21,7 @@ Two interactive pages show pre-rendered SVGs, chosen by filename:
 
 `pipeline_jobs.R` is the single definition of that file set. The charts are not
 versioned (they added ~1 GB of git history per regeneration): a build renders
-them into `build/stage/` on this machine, and `./build.sh --deploy` uploads the
+them into `build/stage/` locally, and `./build.sh --deploy` uploads the
 ones that changed to the bucket.
 
 ### Where things live
@@ -32,7 +32,7 @@ ones that changed to the bucket.
 | The About page's text; each chart page's intro and "About this view" | `site/src/content/pages/*.md` | the same |
 | The blog (`/blog`, `/blog/<name>/`, `/blog/rss.xml`) | `site/src/content/blog/<year>/<name>.md` | the same |
 | Data tables, the build record, the old addresses' redirects, the zoom library | `site/public/` (`data/`, `data_fg/`, `build.json`, `_redirects`, `vendor/`) | the same |
-| The charts and the four PNG previews | R2 bucket `baseball-charts` (`plots/`, `plots_fg/`, `team_breakdowns/`, `team_breakdowns_fg/`) | `./build.sh --deploy` on this machine |
+| The charts and the four PNG previews | R2 bucket `baseball-charts` (`plots/`, `plots_fg/`, `team_breakdowns/`, `team_breakdowns_fg/`) | `./build.sh --deploy`, run locally |
 
 `site/src/worker.ts` is the whole server side: an address under one of the four
 chart folders is read from the bucket and answered with `ETag`, `304` and
@@ -241,7 +241,7 @@ A change of the pages or the texts alone needs no build: merge it.
    so what is published is byte for byte what was built and checked.
 8. **Build the pages again**, now with this build's stamp and tables, and assemble
    `build/served/`: `site/dist/` plus the four chart folders and the render
-   manifests, byte for byte the site as it is served. It is the folder the QA grades.
+   manifests, byte for byte the site as it is served, so it can be verified before deploy.
 9. **Deploy the charts** (with `--deploy`) — every chart on disk is compared with
    what the site serves (a chart's `ETag` is the MD5 of its file), the changed and
    the new ones are uploaded to the bucket, and what no chart is called any more
@@ -298,7 +298,7 @@ install.packages(c("dplyr","tidyr","readr","ggplot2","ggrepel","ggh4x",
 ```
 
 Node 22.12 or newer and `npm ci` in `site/` for the pages (Astro) and for
-wrangler; wrangler logged in on this machine for the chart uploads.
+wrangler; wrangler logged in locally for the chart uploads.
 
 ## Files
 
@@ -308,20 +308,21 @@ wrangler; wrangler logged in on this machine for the chart uploads.
 | `pipeline_jobs.R` | Definition of every output file (eras, positions, teams) and of the layers each chart carries |
 | `pipeline_checks.R` | Hard data checks before rendering and output checks after |
 | `render.R` | Parallel renderer with worker verification and a manifest |
-| `render_job.R` | How one job is drawn and saved (`render_one_job()`): the one place that knows which function, arguments and size; `render.R` and the QA's plain render both call it |
+| `render_job.R` | How one job is drawn and saved (`render_one_job()`): the one place that knows which function, arguments and size; `render.R` calls it for every job |
 | `franchise_war_functions.R` | Data loading, franchise mapping, per-club positions (shared by both pages), grid plot, z-score pools, awards, postseason |
 | `team_position_breakdown.R` | Single-team, per-position plot function, and the settling of its labels and gap-year names |
 | `label_repair.R` | Where the top players' labels go: reads a drawn chart, moves a label off an award marker, draws labels at given places |
+| `tag_svg.R` | Turns the marks a chart is drawn with into its SVG groups: the switchable layers, the legends, and each player's line tagged for the pages' hover and search |
+| `player_index.R` | Writes `players.json`, the list of players behind the pages' search box |
 | `supplemental_data.R` | MLB Stats API fill-in for post-Lahman seasons; Lahman → BR id reconciliation |
 | `fangraphs_data.R` | FanGraphs WAR loader |
 | `site/` | The Astro app: pages, texts, blog, the Worker (`src/worker.ts`) and `wrangler.jsonc` (Worker `baseball` with the custom domain, staging Worker `baseball-staging`, bucket binding `CHARTS`) |
 | `.github/workflows/deploy.yml` | Builds `site/` and deploys it: a pull request to staging, `master` to production |
 | `site/public/_redirects` | Redirects from the old per-overlay chart addresses, written by `write_old_chart_redirects()` in `pipeline_jobs.R` |
 | `site/public/vendor/` | The zoom library the chart pages load (Panzoom 4.5.1), served by the site itself |
-| `docs/` | Nine files of earlier versions of the site; not served |
 | `generate_all_plots.R`, `generate_team_breakdowns.R` | Thin wrappers around `render.R` |
-| `franchise_war_analysis.R` | Interactive scratch script for previewing one plot |
-| `experiment_density.R`, `*.Rmd` | Earlier experiments; not part of the pipeline |
+| `archive/` | The original 2020 notebooks and early charts that started the project; not part of the pipeline |
+| `LICENSE` | MIT, for the code; the statistics belong to their sources |
 
 Plots are vector (SVG). `save_plot()` picks the device by extension, so a `.pdf`
 filename gives a print/plotter-ready PDF with embedded fonts.
