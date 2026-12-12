@@ -28,13 +28,14 @@ ones that changed to the bucket.
 
 | What | Where | How it goes live |
 |---|---|---|
-| The five pages, their scripts and styles | `site/src/pages/`, `site/src/scripts/`, `site/src/styles/`, `site/src/layouts/` | GitHub Actions, on merge to `master` |
+| The five pages, their scripts (`chart_viewer.js` is the viewer both chart pages share) and styles | `site/src/pages/`, `site/src/scripts/`, `site/src/styles/`, `site/src/layouts/` | GitHub Actions, on merge to `master` |
 | The About page's text; each chart page's intro and "About this view" | `site/src/content/pages/*.md` | the same |
 | The blog (`/blog`, `/blog/<name>/`, `/blog/rss.xml`) | `site/src/content/blog/<year>/<name>.md` | the same |
-| Data tables, the build record, the old addresses' redirects, the zoom library | `site/public/` (`data/`, `data_fg/`, `build.json`, `_redirects`, `vendor/`) | the same |
+| Data tables, the build record, the zoom library | `site/public/` (`data/`, `data_fg/`, `build.json`, `vendor/`) | the same |
 | The charts and the four PNG previews | R2 bucket `baseball-charts` (`plots/`, `plots_fg/`, `team_breakdowns/`, `team_breakdowns_fg/`) | `./build.sh --deploy`, run locally |
 
-`site/src/worker.ts` is the whole server side: an address under one of the four
+`site/src/worker.ts` is the whole server side: an old per-overlay chart address is
+redirected, an address under one of the four
 chart folders is read from the bucket and answered with `ETag`, `304` and
 `Cache-Control`; every other address is a file of the built site (`site/dist/`).
 
@@ -107,8 +108,8 @@ instance) shows the same file as a picture instead, with every overlay on and
 the overlay checkboxes greyed.
 
 The addresses of the old per-overlay files answer with a redirect to the chart
-that replaced them (`site/public/_redirects`, read by Cloudflare at deploy; the lines
-come from `old_chart_redirects()` in `pipeline_jobs.R`).
+that replaced them: one pattern in `site/src/worker.ts` sends `{name}_awards.svg`,
+`{name}_postseason.svg` and `{name}_all.svg` under the four chart folders to `{name}.svg`.
 
 The zoom library (Panzoom 4.5.1, MIT licence) is served by the site itself from
 `site/public/vendor/`, not from a CDN, so the chart pages run no script from another
@@ -226,8 +227,7 @@ A change of the pages or the texts alone needs no build: merge it.
    in each finished file are the ones the plot drew (those still under a label
    are counted and reported), no gap-year name is cut off by its panel (one
    left on a label or crossed by a connector is a warning; the ones a label
-   keeps from their line are counted), the old chart
-   addresses redirect, the chart pages load the site's own copy of the zoom
+   keeps from their line are counted), the chart pages load the site's own copy of the zoom
    library and no script from another host, the latest
    World Series winner has its line drawn in the rendered SVGs (the image itself
    is parsed), the CSVs have 30 franchises × 5 players, and every filename the
@@ -318,7 +318,6 @@ wrangler; wrangler logged in locally for the chart uploads.
 | `fangraphs_data.R` | FanGraphs WAR loader |
 | `site/` | The Astro app: pages, texts, blog, the Worker (`src/worker.ts`) and `wrangler.jsonc` (Worker `baseball` with the custom domain, staging Worker `baseball-staging`, bucket binding `CHARTS`) |
 | `.github/workflows/deploy.yml` | Builds `site/` and deploys it: a pull request to staging, `master` to production |
-| `site/public/_redirects` | Redirects from the old per-overlay chart addresses, written by `write_old_chart_redirects()` in `pipeline_jobs.R` |
 | `site/public/vendor/` | The zoom library the chart pages load (Panzoom 4.5.1), served by the site itself |
 | `generate_all_plots.R`, `generate_team_breakdowns.R` | Thin wrappers around `render.R` |
 | `archive/` | The original 2020 notebooks and early charts that started the project; not part of the pipeline |

@@ -24,7 +24,7 @@
 # Where things are after the move to Astro and R2 (December 2026):
 #   site/src/        the pages' sources (Astro), the About texts and the blog (Markdown)
 #   site/public/     files served as they are: data/, data_fg/ and build.json (written by this
-#                    script), vendor/, _redirects (write_old_chart_redirects() in pipeline_jobs.R).
+#                    script), vendor/.
 #                    Where one of them is a link, this script writes through it and never
 #                    replaces it.
 #   site/dist/       what `npm run build` makes of the two: pages + everything in public/. Not tracked.
@@ -262,7 +262,7 @@ verify_live() {
     chart_state "$LOG/r2_state_after.tsv"
     n=$(awk -F'\t' '$5 != "same"' "$LOG/r2_state_after.tsv" | wc -l | tr -d ' ')
     [ "$n" = 0 ] || bad="$bad $n-charts-not-as-here(first:$(awk -F'\t' '$5 != "same" { print $1 "=" $5; exit }' "$LOG/r2_state_after.tsv"))"
-    # ...and an address from before the overlays were layers still leads to its chart (_redirects)
+    # ...and an address from before the overlays were layers still leads to its chart (site/src/worker.ts)
     rd=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE/plots/all_1901_all.svg" 2>/dev/null) || rd="unreachable"
     case "$rd" in "301 "*"/plots/all_1901.svg") ;; *) bad="$bad old-chart-address(answers:$rd)" ;; esac
     [ -z "$bad" ] && break
@@ -320,7 +320,7 @@ build_pages check
 
 # 5. Validate the rendered files against the data (completeness, manifests, captions, latest
 #    postseason lines actually drawn) and against the built pages (the file names their menus
-#    can build, the layers they switch, _redirects, the zoom library)
+#    can build, the layers they switch, the zoom library)
 log "step 5/9  validating outputs"
 "$RSCRIPT" pipeline_checks.R outputs "$STAGE" --sources "$(echo $SOURCES | tr ' ' ,)" --html-dir "$DIST" 2>&1 | tee "$LOG/outputs.log"
 

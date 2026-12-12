@@ -385,7 +385,7 @@ check_player_tags <- function(svg, chart) {
 
 # ---- Output checks -----------------------------------------------------------------
 # `root` is the folder holding plots*/, data*/, team_breakdowns*/ and build/ (build.sh's stage).
-# `html_dir` is the built site (site/dist after `npm run build` in site/): the pages, _redirects
+# `html_dir` is the built site (site/dist after `npm run build` in site/): the pages
 # and the zoom library are read there. Needs the data loaded (for the facts the images must
 # reflect); loads it if not.
 validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_on_failure = TRUE, today = Sys.Date(),
@@ -683,11 +683,6 @@ validate_html_contract <- function(root = "build/stage", rep = new_report(), htm
       grepl("function layoutLegends()", html, fixed = TRUE) &&
       !grepl("_awards|_postseason'|_all'", html)
   }
-  # the addresses of the charts from before the overlays were layers still lead to a chart
-  rd <- file.path(html_dir, "_redirects")
-  rep <- check(rep, file.exists(rd) && identical(readLines(rd, warn = FALSE), old_chart_redirects()),
-               sprintf("%s redirects the %d old overlay chart addresses (rewrite it with write_old_chart_redirects() in pipeline_jobs.R)",
-                       rd, sum(!startsWith(old_chart_redirects(), "#"))))
   # the zoom library is the site's own file: it is there, it is the file pipeline_jobs.R
   # names by its md5, both chart pages load it, and neither loads a script from another host
   for (lib in names(SITE_LIBRARIES)) {
