@@ -39,7 +39,7 @@ There are two contributors to the gap between fWAR and bWAR for Walter.
 
 - His apparent ability to suppress unearned runs. bWAR is based on his actual total runs allowed, 1,902 for his career, with 478 unearned runs. fWAR adds league-average unearned runs adjusted for innings pitched instead: 620 unearned runs. This difference gives him about 18 more career bWAR than fWAR. Walter had above average strikeout rates (5.3 vs 3.5 league average, per 9 innings), which leads to more stranded runners and fewer runners on the basepaths. While FanGraphs gives him credit for strikeouts in the FIP calculation, using league average unearned runs ignores this skill.
 
-- His career ERA (2.17) beating his FIP (2.43). This contributes the other 21 WAR of the difference, even adjusting for defense as best we can. Of course it's possible the Senators' defense was much better than we can infer from season level stats, and the team ran unlucky with their other pitchers. Otherwise, this is an incredible streak of luck, or skill at inducing weak contact or stranding runners. 
+- His career ERA (2.17) beating his FIP (2.43). This contributes the other 21 WAR of the difference, even adjusting for defense as best we can. Of course it's possible the Senators' defense was much better than we can infer from season-level stats, and the team ran unlucky with their other pitchers. Otherwise, this is an incredible streak of luck, or skill at inducing weak contact or stranding runners. 
 
 The other factor is the incredible longevity of his career. When you pitch 5,914 innings, small differences in WAR methodology add up to a gap that exceeds the career WAR totals of about 1/6 of the Hall of Fame.
 
