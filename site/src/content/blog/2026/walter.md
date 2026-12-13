@@ -2,6 +2,7 @@
 title: What's the deal with Walter Johnson?
 date: 2026-12-12
 summary: WAR is Weird
+crosspost: true
 ---
 
 On the default franchise page, [Walter Johnson](https://baseball.bricekeown.net/war_explorer?player=johnswa01) stands alone with 168.3 bWAR. On Reddit, multiple commenters mentioned surprise at this number, since he doesn't quite sit in the echelon of players even non-baseball people know. Surprisingly, if you [toggle to fWAR](https://baseball.bricekeown.net/war_explorer?war=fg&player=1006511), the number drops to 125.9: still impressive, but now comfortably below Babe Ruth, Willie Mays, and other household names. What explains this massive difference in WAR? Even to folks familiar with the shorthand "pitching bWAR measures results and fWAR only measures walks, home runs, and strikeouts, so the explanation probably has to do with defense" the difference seems too big to be believed.
