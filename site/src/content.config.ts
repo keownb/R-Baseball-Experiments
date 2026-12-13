@@ -40,6 +40,11 @@ const blog = defineCollection({
     date: z.coerce.date(),
     summary: z.string().optional(),
     draft: z.boolean().default(false),
+    // `crosspost: true` also publishes the post on bricekeown.net (/writing/<name>/): that
+    // site's build reads this folder and takes the flagged posts.  `tags` are that site's
+    // tags for the post; this site does not show them.
+    crosspost: z.boolean().default(false),
+    tags: z.array(z.string()).optional(),
   }),
 });
 

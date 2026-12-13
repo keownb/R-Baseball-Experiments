@@ -58,3 +58,21 @@ jobs:
         run: |
           gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --edit-last --body "$BODY" \
             || gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body "$BODY"
+      # Cross-posts: a blog post with `crosspost: true` is also published on bricekeown.net,
+      # whose build reads the posts from this repository.  When a push to master changed the
+      # blog, start that site's deploy so it picks the change up.  Needs the secret
+      # PERSONAL_SITE_DEPLOY_TOKEN (a fine-grained token: Actions read and write on
+      # keownb/personal-site only); without it the step is skipped and the cross-post
+      # appears with the personal site's next deploy.
+      - name: Rebuild bricekeown.net when the blog changed
+        if: github.event_name == 'push'
+        env:
+          PERSONAL_SITE_DEPLOY_TOKEN: ${{ secrets.PERSONAL_SITE_DEPLOY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -z "$PERSONAL_SITE_DEPLOY_TOKEN" ]; then echo "No PERSONAL_SITE_DEPLOY_TOKEN: skipped."; exit 0; fi
+          changed=$(gh api "repos/${{ github.repository }}/compare/$BEFORE...${{ github.sha }}" --jq '.files[].filename' | grep -c '^site/src/content/blog/' || true)
+          if [ "$changed" -gt 0 ]; then
+            GH_TOKEN="$PERSONAL_SITE_DEPLOY_TOKEN" gh workflow run deploy.yml --repo keownb/personal-site --ref main
+          fi

@@ -62,6 +62,8 @@ date: 2026-12-08
 
 It appears at `/blog/<name>/` and, newest first, on `/blog` and in the feed.
 `summary:` is optional; an entry with `draft: true` is not published.
+An entry with `crosspost: true` is also published on bricekeown.net (`/writing/<name>/`);
+`tags:` are that site's tags for it (`baseball` when none are given).
 
 ### Switchable layers
 
