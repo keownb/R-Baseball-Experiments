@@ -212,6 +212,20 @@ cover an All-Star dot.
   panel, with the room above it empty. The cost makes long connectors and
   connectors through other labels dear, so a higher layout wins only where
   it uncovers markers and lines without them. No other era is touched.
+- The 48 team charts of the current club only (`_current`) are laid out
+  several times too, by the same cost with the team charts' own weights
+  (`generate_team_position_plot_best_layout()` and `TEAM_LAYOUT_COST` in
+  `team_position_breakdown.R`): on the linear scale the labels start 2 (as
+  on every other team chart), 3, 4, 5.5, 7 and 12 WAR above the ends of
+  their lines, on the log scale 0.6, 0.45 and 0.3 axis units instead of 2,
+  and every panel keeps the cheapest. With the seasons before the move cut,
+  a position's five labelled players are contemporaries about twice as
+  often and a season is two to six times as wide, so a label that starts
+  where the other team charts start it lies along the others' lines or
+  hangs on a connector through them. The log axis of these charts ends 0.6
+  axis units above the highest labelled line instead of 2, which gives the
+  lines the height the labels no longer need. No other team chart is
+  touched.
 
 The chart is built again with every label's place given, so nothing is laid
 out a second time: what is drawn is ggrepel's own label, box and connector at

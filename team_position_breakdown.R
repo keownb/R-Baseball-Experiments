@@ -57,7 +57,10 @@ generate_team_position_plot <- function(
     name_spots = NULL,       # where to write the gap-year names instead of the default spots: see settle_team_chart()
     label_record = NULL,     # note where the labels are drawn, under this key (label_repair.R)
     label_spots = NULL,      # where to draw each top player's label instead of laying them out: see settle_team_chart()
-    since = NULL             # the current club only: the first season counted (THE CURRENT CLUB ONLY in franchise_war_functions.R); NULL: every season
+    since = NULL,            # the current club only: the first season counted (THE CURRENT CLUB ONLY in franchise_war_functions.R); NULL: every season
+    label_nudge = NULL,      # where ggrepel starts each label, in axis units above the end of its line; NULL: TOP_NUDGE
+    label_room = NULL        # the axis units the y axis keeps above the highest of those ends, whatever label_nudge is; NULL: the axis
+                             # reaches as far as the labels start (TOP_NUDGE above). See SEVERAL LAYOUTS OF A TEAM CHART below
 ) {
   
   # Get team name if not provided
@@ -446,13 +449,20 @@ generate_team_position_plot <- function(
   # axis units are a good part of the panel's height).
   drawn_y <- c(team_cum$cumWAR, team_cum$cumWAR - team_cum$WAR)     # every season of every player (see expand_limits above)
   axis_lo <- min(y_tr(drawn_y), na.rm = TRUE)
-  axis_hi <- max(c(y_tr(drawn_y), y_tr(top_labels$ly) + TOP_NUDGE), na.rm = TRUE)
+  # label_room: the axis reaches that far above the highest label point and no further, and a
+  # label starts label_nudge above its point but never above that (so the start of a label
+  # never stretches the axis, and two layouts of the chart have the same axis)
+  top_room <- if (is.null(label_room)) TOP_NUDGE else label_room
+  label_top <- if (nrow(top_labels) == 0) NA_real_ else max(y_tr(top_labels$ly)) + top_room
+  start_nudge <- if (is.null(label_nudge) && is.null(label_room)) TOP_NUDGE else
+    pmax(0, pmin(if (is.null(label_nudge)) TOP_NUDGE else label_nudge, label_top - y_tr(top_labels$ly)))
+  axis_hi <- max(c(y_tr(drawn_y), y_tr(top_labels$ly) + top_room), na.rm = TRUE)
   y_per_pt <- (axis_hi - axis_lo) * 1.1 / 176                               # axis units per point
   x_per_pt <- (end_year + 1 + 2 * SEASON_HALF - start_year) * 1.1 / 1400    # years per point
   # ...so this is roughly the box each of those labels will fill (about 3.55 points
   # a letter at this size, 11 points tall)
   top_boxes <- top_labels %>%
-    transmute(position = as.character(position), cx = lx, ct = y_tr(ly) + TOP_NUDGE,
+    transmute(position = as.character(position), cx = lx, ct = y_tr(ly) + min(TOP_NUDGE, top_room),
               half_w = (nchar(name_common) * 3.55 + 5) / 2 * x_per_pt, half_h = 5.5 * y_per_pt)
 
   # The names of the gap-year runs. One name per run, written upward, so every run
@@ -563,7 +573,7 @@ generate_team_position_plot <- function(
       size = 2.5, fill = alpha("white", 0.9), label.size = 0,
       segment.size = 0.3, segment.alpha = 0.5,
       # (max.overlaps and max.time: see the grid's label layer in franchise_war_functions.R)
-      max.overlaps = Inf, max.time = 5, nudge_y = TOP_NUDGE, box.padding = 0.2, seed = LABEL_SEED, record = label_record
+      max.overlaps = Inf, max.time = 5, nudge_y = start_nudge, box.padding = 0.2, seed = LABEL_SEED, record = label_record
     )) +
     ggh4x::facet_wrap2(~ position, ncol = 1, axes = "x") +
     # from the start of the first season to a year past the end of the latest one
@@ -571,6 +581,7 @@ generate_team_position_plot <- function(
     scale_x_continuous(
       breaks = seq(ceiling(start_year / 10) * 10, floor(end_year / 10) * 10, 10)
     )
+  if (!is.null(label_room) && nrow(top_labels) > 0) p <- p + expand_limits(y = y_inv(label_top))
   
   if (log_scale) {
     p <- p + scale_y_continuous(
@@ -770,7 +781,7 @@ TEAM_CONNECTORS <- connector_rule(min.segment.length = 0.5, point.padding = 1e-0
 # p: a team chart built with label_record = key. Returns list(label_spots, name_spots,
 # tally): where to draw every label (NULL if none had to move), where to write the
 # names that get a new spot (NULL if none), and what was done.
-settle_team_chart <- function(p, key, width = 20, height = 3 * attr(p, "n_positions") + 2) {
+settle_team_chart <- function(p, key, width = 20, height = 3 * attr(p, "n_positions") + 2, with_cost = FALSE) {
   names_tbl <- attr(p, "gap_names"); geo <- attr(p, "name_geometry")
   seg <- TEAM_CONNECTORS
   panels <- read_drawn_labels(p, key, width, height, seg)
@@ -780,7 +791,9 @@ settle_team_chart <- function(p, key, width = 20, height = 3 * attr(p, "n_positi
   label_spots <- list(); name_spots <- list()
   tally <- c(labels_off_markers = 0L, labels_moved_for_names = 0L,
              names_moved = 0L, names_below = 0L, names_off_line = 0L)
+  by_panel <- list()
   for (k in seq_along(panels)) {
+    tally_before <- tally; n_name_spots <- length(name_spots)
     pn <- panels[[k]]; cl <- pn$clip; marks <- pn$marks; lab <- pn$rows; zero_y <- pn$zero_y
     L <- marks$labels; L0 <- L; N <- marks$names; N0 <- N
     nL <- nrow(L)
@@ -947,15 +960,23 @@ settle_team_chart <- function(p, key, width = 20, height = 3 * attr(p, "n_positi
       lab$moved <- label_moved; lab$moved_pt <- sqrt((L[, 1] - L0[, 1])^2 + (L[, 2] - L0[, 2])^2)
       label_spots[[length(label_spots) + 1]] <- lab[, c("stint_id", "position", "label", "fx", "fy", "moved", "moved_pt")]
     }
+    # the panel on its own, and what its layout costs (see SEVERAL LAYOUTS OF A TEAM CHART)
+    if (with_cost) by_panel[[pos[k]]] <- list(
+      label_spots = if (nL > 0) label_spots[[length(label_spots)]] else NULL,
+      name_spots = if (length(name_spots) > n_name_spots) name_spots[[length(name_spots)]] else NULL,
+      tally = tally - tally_before,
+      cost = (if (nL > 0) panel_layout_cost(L, anchors, marks, zero_y, conn, weights = TEAM_LAYOUT_COST) else 0) +
+        sum((tally - tally_before)[names(TEAM_NAME_COST)] * TEAM_NAME_COST))
   }
   label_spots <- if (length(label_spots) == 0) NULL else do.call(rbind, label_spots)
   list(label_spots = label_spots,
        name_spots = if (length(name_spots) == 0) NULL else do.call(rbind, name_spots),
-       tally = as.list(tally))
+       tally = as.list(tally), by_panel = by_panel)
 }
 
 # The team chart with its labels and gap-year names settled (see above): what the site renders
 generate_team_position_plot_settled <- function(..., width = 20) {
+  if (!is.null(list(...)$since)) return(generate_team_position_plot_best_layout(..., width = width))
   key <- new_label_key()
   p <- generate_team_position_plot(..., label_record = key)
   s <- settle_team_chart(p, key, width = width)
@@ -964,6 +985,63 @@ generate_team_position_plot_settled <- function(..., width = 20) {
   attr(p2, "names_moved") <- s$tally$names_moved
   attr(p2, "labels_moved") <- if (is.null(s$label_spots)) 0L else sum(s$label_spots$moved)
   attr(p2, "label_spots") <- s$label_spots
+  p2
+}
+
+# =============================================================================
+# SEVERAL LAYOUTS OF A TEAM CHART (the charts of the current club only)
+# =============================================================================
+# On a chart of the current club only (since = <year>) the five labelled players of a
+# position are on the club at the same time about twice as often as on the chart of the
+# whole history, and a season is two to six times as wide, so their lines lie over one
+# another and run flat. A label that starts TOP_NUDGE above the end of its line then lies
+# along the lines of the others (linear scale) or hangs on a connector through them (on
+# the log scale TOP_NUDGE is a third of the panel's height).
+# So such a chart is laid out several times, ggrepel starting the labels at a different
+# height above the ends of their lines each time (CURRENT_CLUB_NUDGES, in the y axis's own
+# units: WAR on the linear scale, asinh(WAR / 2) on the log scale), each layout is settled
+# as before (settle_team_chart()), and every panel keeps the layout that costs it least:
+# panel_layout_cost() in label_repair.R, the cost the grid's 1876 era is laid out by, with
+# the team charts' own weights (TEAM_LAYOUT_COST), plus TEAM_NAME_COST for a gap-year name
+# that ends below its line or away from it. The first where two cost the same.
+# The y axis is the same in every layout: it reaches CURRENT_CLUB_ROOM above the highest
+# end of a labelled line (label_room of generate_team_position_plot()), and no label
+# starts above that. On the linear scale that is the axis of every other team chart
+# (TOP_NUDGE), and the first layout is theirs. On the log scale it is 0.6 instead of 2:
+# the lines get the height of the panel that the labels hanging high above them no longer
+# need (the Nationals' axis ends above 50 WAR instead of above 150).
+# TEAM_LAYOUT_COST: a label reaching below the zero line costs 3 here, not 1. Every panel
+# of a team chart has the same y axis, so a position whose best players stand near zero
+# (the DH of a club that has had one for a few years) has its lines on the zero line and
+# plenty of empty room above them.
+# Every other team chart is laid out once, as before.
+CURRENT_CLUB_NUDGES <- list(linear = c(2, 3, 4, 5.5, 7, 12), log = c(0.6, 0.45, 0.3))
+CURRENT_CLUB_ROOM <- list(linear = 2, log = 0.6)
+TEAM_LAYOUT_COST <- replace(LAYOUT_COST, "below_zero", 3)
+TEAM_NAME_COST <- c(names_off_line = 5, names_below = 1)
+generate_team_position_plot_best_layout <- function(..., width = 20) {
+  scale <- if (isTRUE(list(...)$log_scale)) "log" else "linear"
+  room <- CURRENT_CLUB_ROOM[[scale]]
+  best <- NULL
+  for (nudge in CURRENT_CLUB_NUDGES[[scale]]) {
+    key <- new_label_key()
+    p <- generate_team_position_plot(..., label_record = key, label_nudge = nudge, label_room = room)
+    s <- settle_team_chart(p, key, width = width, with_cost = TRUE)$by_panel
+    for (pos in names(s)) s[[pos]]$nudge <- nudge
+    if (is.null(best)) { best <- s; next }
+    if (!identical(names(s), names(best))) stop("generate_team_position_plot_best_layout: two layouts of one chart do not hold the same panels")
+    for (pos in names(s)) if (s[[pos]]$cost < best[[pos]]$cost) best[[pos]] <- s[[pos]]
+  }
+  bind <- function(what) { parts <- Filter(Negate(is.null), lapply(best, `[[`, what)); if (length(parts) == 0) NULL else do.call(rbind, parts) }
+  label_spots <- bind("label_spots"); name_spots <- bind("name_spots")
+  tally <- as.list(Reduce(`+`, lapply(best, `[[`, "tally")))
+  p2 <- generate_team_position_plot(..., name_spots = name_spots, label_spots = label_spots, label_room = room)
+  attr(p2, "settled") <- tally
+  attr(p2, "names_moved") <- tally$names_moved
+  attr(p2, "labels_moved") <- if (is.null(label_spots)) 0L else sum(label_spots$moved)
+  attr(p2, "label_spots") <- label_spots
+  attr(p2, "label_layouts") <- vapply(best, function(b) b$nudge, numeric(1))
+  attr(p2, "layout_costs") <- vapply(best, function(b) b$cost, numeric(1))
   p2
 }
 

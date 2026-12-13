@@ -763,7 +763,8 @@ LAYOUT_COST <- c(gold = 3, dot = 1, hidden = 5, on_line = 0.5, link_meets = 2, l
 LONG_LINK_PT <- 25
 # L: the label boxes where they stand; anchors: their points; marks: what is drawn in the
 # panel, its labels as first drawn (.svg_panel_marks()); conn: each label's connector (NULL for none)
-panel_layout_cost <- function(L, anchors, marks, zero_y, conn) {
+# weights: LAYOUT_COST, or a chart family's own (TEAM_LAYOUT_COST in team_position_breakdown.R)
+panel_layout_cost <- function(L, anchors, marks, zero_y, conn, weights = LAYOUT_COST) {
   n <- c(gold = 0, dot = 0, hidden = 0, on_line = 0, link_meets = 0, link_through_label = 0, link_through_marker = 0, below_zero = 0, long_link = 0)
   under <- .markers_under(L, marks)
   n["gold"] <- under[["gold"]]; n["dot"] <- under[["dots"]]
@@ -789,7 +790,7 @@ panel_layout_cost <- function(L, anchors, marks, zero_y, conn) {
     n["link_through_marker"] <- n["link_through_marker"] + .connector_crosses(cn, M[not_own, , drop = FALSE])
     if (sqrt((cn[1, 3] - cn[1, 1])^2 + (cn[1, 4] - cn[1, 2])^2) > LONG_LINK_PT) n["long_link"] <- n["long_link"] + 1
   }
-  sum(n * LAYOUT_COST[names(n)])
+  sum(n * weights[names(n)])
 }
 
 # =============================================================================
