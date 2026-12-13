@@ -62,7 +62,8 @@ render_one_job <- function(job, layer_marks = isTRUE(job$lm), player_tags = laye
       show_postseason = job$sp, log_scale = job$il,
       variable_width = job$iz, pos_year_stats = if (job$iz) pos_year_stats else NULL,
       show_awards = job$sa, award_data = if (job$sa) award_data else NULL,
-      layer_marks = layer_marks)
+      layer_marks = layer_marks,
+      since = job$since)      # NULL but for the six clubs' "current club only" charts (pipeline_jobs.R)
     save_it(p, 3 * attr(p, "n_positions") + 2)
     # how the labels and gap-year names came out in the file itself: any marker under a
     # label, any name with a label or a connector on it, any name cut off

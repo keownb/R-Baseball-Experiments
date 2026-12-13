@@ -302,14 +302,29 @@ war_source_suffix <- function() if (identical(WAR_SOURCE, "fg")) "_fg" else ""
 # pages cannot disagree about where a player belongs.
 FIELDING_POSITIONS <- c("P", "C", "1B", "2B", "3B", "SS", "OF", "LF", "CF", "RF")
 
+# THE CURRENT CLUB ONLY (December 2026). Six franchises moved to the city they play in now
+# (CURRENT_CLUB_SINCE in pipeline_jobs.R), and their team pages can show the club since the
+# move alone. For such a chart the franchise's seasons before the move leave every table
+# before anything is computed: the WAR rows, and the fielding, pitching and appearances rows
+# that decide where a player is filed for the club (and his career position, the fallback),
+# and the postseason series. `cut` is NULL (every season: every other chart, and the
+# default of every function below, which then reads its table untouched) or
+# list(team = <franchise>, since = <first season kept>).
+club_cut <- function(team, since) if (is.null(since)) NULL else list(team = team, since = since)
+drop_before_move <- function(d, cut) {
+  if (is.null(cut)) return(d)
+  fr <- lahman_franchise(d$teamID, d$yearID)
+  d[!(!is.na(d$yearID) & d$yearID < cut$since & !is.na(fr) & fr == cut$team), ]
+}
+
 # Career position: the fielding position with the most career games. Used when a
 # player never took the field for a club (a DH or pinch-hitter there).
 # The Fielding table has no DH rows, so a player who never took the field anywhere
 # has no position: he is left off the team breakdowns and would read "(NA)" on the
 # grid. To date that is 15 players with a handful of games each (-1.5 WAR combined);
 # validate_war_data() stops the build if one with real playing time ever appears.
-primary_position_table <- function() {
-  ref_table("Fielding") %>%
+primary_position_table <- function(cut = NULL) {
+  drop_before_move(ref_table("Fielding"), cut) %>%
     filter(POS %in% FIELDING_POSITIONS) %>%
     group_by(playerID, POS) %>%
     summarise(games = sum(G), .groups = "drop") %>%
@@ -321,14 +336,14 @@ primary_position_table <- function() {
 
 # Position per club: the fielding position with the most games for that franchise.
 # Equal games at two positions go to the career position if it is one of them.
-club_position_table <- function() {
-  ref_table("Fielding") %>%
+club_position_table <- function(cut = NULL) {
+  drop_before_move(ref_table("Fielding"), cut) %>%
     filter(POS %in% FIELDING_POSITIONS) %>%
     mutate(franchise = lahman_franchise(teamID, yearID)) %>%
     filter(!is.na(franchise)) %>%
     group_by(playerID, franchise, POS) %>%
     summarise(games = sum(G), .groups = "drop") %>%
-    left_join(primary_position_table(), by = "playerID") %>%
+    left_join(primary_position_table(cut), by = "playerID") %>%
     group_by(playerID, franchise) %>%
     arrange(desc(games), desc(POS == primary_pos), POS, .by_group = TRUE) %>%
     slice(1) %>%
@@ -338,8 +353,8 @@ club_position_table <- function() {
 
 # Starter or reliever per club: a starter if he started more than half his games
 # for that franchise.
-club_pitcher_roles <- function() {
-  ref_table("Pitching") %>%
+club_pitcher_roles <- function(cut = NULL) {
+  drop_before_move(ref_table("Pitching"), cut) %>%
     mutate(franchise = lahman_franchise(teamID, yearID)) %>%
     filter(!is.na(franchise)) %>%
     group_by(playerID, franchise) %>%
@@ -354,8 +369,8 @@ club_pitcher_roles <- function() {
 
 # DH per club: his DH games for that franchise exceed half his games in the field
 # for it, i.e. more than a third of his games there were at DH.
-club_dh_players <- function() {
-  ref_table("Appearances") %>%
+club_dh_players <- function(cut = NULL) {
+  drop_before_move(ref_table("Appearances"), cut) %>%
     mutate(franchise = lahman_franchise(teamID, yearID)) %>%
     filter(!is.na(franchise)) %>%
     group_by(playerID, franchise) %>%
@@ -370,12 +385,12 @@ club_dh_players <- function() {
 
 # Give every batting row the position its player is filed under for that row's club
 # (primary_pos), falling back on his career position (kept as career_pos).
-add_positions <- function(war_batting) {
+add_positions <- function(war_batting, cut = NULL) {
   war_batting %>%
-    left_join(primary_position_table() %>% rename(career_pos = primary_pos),
+    left_join(primary_position_table(cut) %>% rename(career_pos = primary_pos),
               by = c("player_ID" = "playerID")) %>%
     mutate(pos_franchise = franchise_map(team_ID, year_ID)) %>%
-    left_join(club_position_table(), by = c("player_ID" = "playerID", "pos_franchise" = "franchise")) %>%
+    left_join(club_position_table(cut), by = c("player_ID" = "playerID", "pos_franchise" = "franchise")) %>%
     mutate(primary_pos = coalesce(club_pos, career_pos)) %>%
     select(-pos_franchise, -club_pos)
 }
@@ -1308,7 +1323,8 @@ compute_position_year_stats <- function(war_batting, war_pitching) {
 # POSTSEASON DATA HELPER
 # =============================================================================
 
-get_postseason_data <- function(team_code) {
+# since: NULL, or the first season kept (THE CURRENT CLUB ONLY, above)
+get_postseason_data <- function(team_code, since = NULL) {
   sp <- ref_table("SeriesPost") %>%
     mutate(type = case_when(
       round == "WS" ~ "World Series",
@@ -1321,7 +1337,7 @@ get_postseason_data <- function(team_code) {
     # Lahman names a "winner" for the 1885 (Chicago-St. Louis) and 1890 (Brooklyn-
     # Louisville) World Series, but both ended 3-3-1: nobody won them.
     mutate(tied = !is.na(wins) & !is.na(losses) & wins == losses)
-  bind_rows(
+  best <- bind_rows(
     # every series the club won
     sp %>% filter(!tied) %>% transmute(yearID, team = teamIDwinner, achievement = type),
     # a pennant won without a series: the World Series loser before the LCS era (1969)
@@ -1338,4 +1354,5 @@ get_postseason_data <- function(team_code) {
     slice_min(achievement, n = 1, with_ties = FALSE) %>%
     ungroup() %>%
     select(yearID, achievement)
+  if (is.null(since)) best else best[best$yearID >= since, ]
 }

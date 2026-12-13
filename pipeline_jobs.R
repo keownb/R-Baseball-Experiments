@@ -9,6 +9,7 @@
 #   plots{_fg}/{pos}_{era}[_zscore].svg
 #   data{_fg}/{pos}_{era}.csv
 #   team_breakdowns{_fg}/{TEAM}_{linear|log}_{const|zscore}.svg
+#   team_breakdowns{_fg}/{TEAM}_{linear|log}_{const|zscore}_current.svg   (the six clubs of CURRENT_CLUB_SINCE)
 #   plots{_fg}/all_1901.png, team_breakdowns{_fg}/SEA_linear_const.png  (landing cards)
 # Each SVG holds every overlay as a switchable layer (award markers, postseason
 # lines and, on the team breakdowns, the gap-year names): the pages show and hide
@@ -64,6 +65,15 @@ TEAMS <- c(
   STL = "St. Louis Cardinals", ARI = "Arizona Diamondbacks", COL = "Colorado Rockies",
   LAD = "Los Angeles Dodgers", SDP = "San Diego Padres", SFG = "San Francisco Giants"
 )
+
+# The clubs that moved to the city they play in now, and their first season there. Each has,
+# beside its four team charts, the same four counting only the seasons since the move
+# ({TEAM}_{scale}_{width}_current.svg): the team page's "<City> era only" switch shows them
+# (site/src/scripts/team_breakdown.js holds the same six, and the output check compares).
+# What "only" means: THE CURRENT CLUB ONLY in franchise_war_functions.R. The Braves' Milwaukee
+# years (1953-65) are before their move too. The owner's choice of six: the Athletics,
+# Rangers, Brewers, Yankees and Angels are deliberately not here.
+CURRENT_CLUB_SINCE <- c(BAL = 1954, MIN = 1961, ATL = 1966, WSN = 2005, LAD = 1958, SFG = 1958)
 
 WAR_SOURCES <- c("br", "fg")
 
@@ -122,6 +132,14 @@ breakdown_jobs <- function(src, root = "build/stage", ext = "svg") {
     kind = "breakdown", id = "SEA_linear_const.png",
     fname = file.path(dirs$breakdowns, "SEA_linear_const.png"),
     tc = "SEA", tn = unname(TEAMS[["SEA"]]), il = FALSE, iz = FALSE, sa = FALSE, sp = FALSE, lm = FALSE)
+  # the current club only: the same four charts of each club that moved, from its first season there
+  for (tc in names(CURRENT_CLUB_SINCE)) for (sc in c("linear", "log")) for (wn in c("const", "zscore")) {
+    jobs[[length(jobs) + 1]] <- list(
+      kind = "breakdown", id = sprintf("%s_%s_%s_current", tc, sc, wn),
+      fname = file.path(dirs$breakdowns, sprintf("%s_%s_%s_current.%s", tc, sc, wn, ext)),
+      tc = tc, tn = unname(TEAMS[[tc]]), il = (sc == "log"), iz = (wn == "zscore"),
+      sa = TRUE, sp = TRUE, lm = TRUE, since = unname(CURRENT_CLUB_SINCE[[tc]]))
+  }
   jobs
 }
 

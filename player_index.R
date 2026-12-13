@@ -10,6 +10,8 @@
 #
 #  - Team pages: the four variants of a club's chart (linear/log, constant/z-score) hold the same
 #    players, so the club's linear constant-width chart is read, and the club is what is kept.
+#    A club's "current club only" charts (*_current.svg) are not read: they hold a part of the
+#    same players, and the links of the index go to the club's page as it opens.
 #  - Grid charts: every view ({pos}_{era}.svg) is read, and the views a player is on are kept.
 #
 # Output: {"v":1,"src":..,"p":[[id, name, war, clubs, views], ...]}, players by WAR, most first.

@@ -36,7 +36,7 @@
 #                    Not tracked; kept between builds (a --br-only build takes the other
 #                    source's charts from it).
 #   R2 bucket        baseball-charts: plots/, plots_fg/, team_breakdowns/, team_breakdowns_fg/
-#                    (394 SVG + 4 PNG). The Worker serves those addresses from it.
+#                    (442 SVG + 4 PNG). The Worker serves those addresses from it.
 set -euo pipefail
 cd "$(dirname "$0")"
 

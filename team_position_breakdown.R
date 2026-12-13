@@ -56,7 +56,8 @@ generate_team_position_plot <- function(
     layer_marks = FALSE,     # TRUE for the site's SVGs: see SWITCHABLE LAYERS in franchise_war_functions.R
     name_spots = NULL,       # where to write the gap-year names instead of the default spots: see settle_team_chart()
     label_record = NULL,     # note where the labels are drawn, under this key (label_repair.R)
-    label_spots = NULL       # where to draw each top player's label instead of laying them out: see settle_team_chart()
+    label_spots = NULL,      # where to draw each top player's label instead of laying them out: see settle_team_chart()
+    since = NULL             # the current club only: the first season counted (THE CURRENT CLUB ONLY in franchise_war_functions.R); NULL: every season
 ) {
   
   # Get team name if not provided
@@ -72,12 +73,21 @@ generate_team_position_plot <- function(
   # games in the field for it, i.e. more than a third of his games there were at
   # DH. (The comment here and the About page used to say "more DH than field
   # games", which is not what the rule does.)
-  dh_players <- club_dh_players() %>%
+  # The current club only: the franchise's seasons before `since` are left out of the WAR
+  # rows and of the tables that file a player (cut), and its batters are filed again on the
+  # seasons left. With since = NULL nothing here runs and every table is read whole.
+  cut <- club_cut(team_code, since)
+  if (!is.null(cut)) {
+    kept <- function(d) d[which(franchise_map(d$team_ID, d$year_ID) == team_code & d$year_ID >= since), ]
+    war_batting <- add_positions(kept(war_batting) %>% select(-any_of(c("primary_pos", "career_pos"))), cut)
+    war_pitching <- kept(war_pitching)
+  }
+  dh_players <- club_dh_players(cut) %>%
     filter(franchise == team_code) %>%
     select(playerID, is_primary_dh)
 
   # Starter or reliever by his games for this franchise
-  pitcher_type <- club_pitcher_roles() %>%
+  pitcher_type <- club_pitcher_roles(cut) %>%
     filter(franchise == team_code) %>%
     select(playerID, pitcher_role)
 
@@ -265,7 +275,7 @@ generate_team_position_plot <- function(
   # --- Postseason data (using shared helper) ---
   postseason_data <- NULL
   if (show_postseason) {
-    postseason_data <- get_postseason_data(team_code)
+    postseason_data <- get_postseason_data(team_code, since)
   }
   
   # Create the plot. Every line is drawn season by season, each season a rise
@@ -462,7 +472,7 @@ generate_team_position_plot <- function(
   NAME_GAP_PT <- 4                                   # clear of the line by this much
   NAME_HALF_PT <- 3.6                                # half the width of a name's box
   name_len_pt <- function(name) nchar(name) * 2.9 + 4
-  postseason_years <- if (is.null(postseason_all <- get_postseason_data(team_code)) || nrow(postseason_all) == 0) numeric(0) else postseason_all$yearID
+  postseason_years <- if (is.null(postseason_all <- get_postseason_data(team_code, since)) || nrow(postseason_all) == 0) numeric(0) else postseason_all$yearID
   runs <- team_cum %>%
     filter(is_best_ghost, ghost_run_len >= 2) %>%
     group_by(position, ghost_run_id) %>%

@@ -526,7 +526,7 @@ validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_o
       # THE WIDTH SCALE OF THE Z-SCORE CHARTS): its width legend holds the same five keys on
       # every chart, each as wide as the scale makes that z. A chart drawn on a scale of its
       # own (as every chart was until December 7, 2026) shows other widths, or fewer keys.
-      if (grepl("^team_breakdowns", basename(dirname(f))) && grepl("_zscore\\.svg$", f)) {
+      if (grepl("^team_breakdowns", basename(dirname(f))) && grepl("_zscore(_current)?\\.svg$", f)) {
         wl <- regmatches(svg, regexpr("<g class='lgd lgd-width'[^>]*>\n<text [^>]*>[^<]*</text>\n(<line [^>]*/>\n)+(<text [^>]*>[^<]*</text>\n)+</g>", svg))
         if (!exists("Z_WIDTH_LIMITS")) problems <- c(problems, "the site's width scale is not loaded (team_position_breakdown.R)")
         else if (length(wl) != 1) problems <- c(problems, "no width legend group (lgd-width), or more than one")
@@ -540,6 +540,14 @@ validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_o
           seg_w <- as.numeric(sub(".*stroke-width: ([0-9.]+); stroke: #.*", "\\1", regmatches(svg, gregexpr("<line [^>]*style='stroke-width: [0-9.]+; stroke: #[0-9A-Fa-f]{6};' />", svg))[[1]]))
           if (length(seg_w) == 0 || any(seg_w < min(want_w) - 0.006 | seg_w > max(want_w) + 0.006)) problems <- c(problems, "a season is drawn outside the site's width scale, or no season is found")
         }
+      }
+      # a "current club only" chart starts with the club's first season in its city: the
+      # subtitle names that season, and no other team chart of the club does
+      if (grepl("^team_breakdowns", basename(dirname(f)))) {
+        tc <- sub("_.*", "", basename(f)); current <- grepl("_current\\.svg$", f)
+        if (current && !tc %in% names(CURRENT_CLUB_SINCE)) problems <- c(problems, "a current-club chart of a club that has none")
+        else if (tc %in% names(CURRENT_CLUB_SINCE) && current != grepl(sprintf("(%d-Present)", CURRENT_CLUB_SINCE[[tc]]), svg, fixed = TRUE))
+          problems <- c(problems, sprintf("%s (%d-Present) in the subtitle", if (current) "a current-club chart without" else "a whole-history chart with", CURRENT_CLUB_SINCE[[tc]]))
       }
       if (grepl("#FE01[A-D][01]", svg)) problems <- c(problems, "layer marks left in the file")
       if (grepl("#FE02[0-9][01]", svg)) problems <- c(problems, "player-line marks left in the file")
@@ -668,6 +676,15 @@ validate_html_contract <- function(root = "build/stage", rep = new_report(), htm
     want <- c(want, file.path(output_dirs(src, root)$plots, sprintf("%s_%s.%s", pos, era, PLOT_EXT)))
   for (src in opt_values(tb, "war-source")) for (tm in opt_values(tb, "team")) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width"))
     want <- c(want, file.path(output_dirs(src, root)$breakdowns, sprintf("%s_%s_%s.%s", tm, sc, w, PLOT_EXT)))
+  # the team page's "<City> era only" switch: its table of clubs and first seasons is the
+  # pipeline's (CURRENT_CLUB_SINCE), and the charts it asks for are rendered
+  era <- regmatches(tb, gregexpr("[A-Z]{3}: \\{ city: '[^']+', since: [0-9]{4} \\}", tb))[[1]]
+  page_since <- setNames(as.numeric(sub(".*since: ([0-9]{4}).*", "\\1", era)), substr(era, 1, 3))
+  rep <- check(rep, length(era) == length(CURRENT_CLUB_SINCE) && identical(page_since[names(CURRENT_CLUB_SINCE)], CURRENT_CLUB_SINCE),
+               sprintf("team_breakdown.html's current-club switch names the pipeline's %d clubs and first seasons (page: %s)", length(CURRENT_CLUB_SINCE),
+                       paste(sprintf("%s %d", names(page_since), page_since), collapse = ", ")))
+  for (src in opt_values(tb, "war-source")) for (tm in names(page_since)) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width"))
+    want <- c(want, file.path(output_dirs(src, root)$breakdowns, sprintf("%s_%s_%s_current.%s", tm, sc, w, PLOT_EXT)))
   missing <- want[!file.exists(want)]
   rep <- check(rep, length(want) > 300 && length(missing) == 0,
         sprintf("HTML controls reference %d files, all rendered (missing %d: %s)", length(want), length(missing), paste(head(basename(missing), 5), collapse = ", ")))
@@ -698,7 +715,8 @@ validate_html_contract <- function(root = "build/stage", rep = new_report(), htm
   rep <- check(rep, grepl("<meta property=\"og:image\" content=\"https://baseball.bricekeown.net/team_breakdowns/SEA_linear_const.png\">", tb, fixed = TRUE),
                "team_breakdown.html's link preview (og:image) is the team-breakdown picture")
   rep <- check(rep, page_ok(ex, "${position}_${era}.svg", CHART_LAYERS$grid), "war_explorer.html asks for {pos}_{era}.svg and switches every grid layer")
-  check(rep, page_ok(tb, "${team}_${scale}_${width}.svg", CHART_LAYERS$breakdown), "team_breakdown.html asks for {TEAM}_{scale}_{width}.svg and switches every breakdown layer")
+  rep <- check(rep, page_ok(tb, "${team}_${scale}_${width}.svg", CHART_LAYERS$breakdown), "team_breakdown.html asks for {TEAM}_{scale}_{width}.svg and switches every breakdown layer")
+  check(rep, grepl("${team}_${scale}_${width}_current.svg", tb, fixed = TRUE), "team_breakdown.html asks for {TEAM}_{scale}_{width}_current.svg with its current-club switch on")
 }
 
 # ---- CLI ----------------------------------------------------------------------------
