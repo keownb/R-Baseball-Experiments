@@ -28,6 +28,7 @@ if (!text.data.intro) throw new Error('src/content/pages/team_breakdown.md needs
     /* the four switches stay together: where the row is too short for all of them they go to
        the next line as one group, not two and two */
     .controls .switches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+    .controls .switches .control-group[hidden] { display: none; }   /* the current-club switch of a club that has none */
     /* previous / next team beside the Team menu */
     .step-btn { padding: 5px 9px; }
     /* The chart bar: Find a player, the position pills, Reset Zoom and Copy link, in the line
@@ -165,6 +166,14 @@ if (!text.data.intro) throw new Error('src/content/pages/team_breakdown.md needs
     </div>
 
     <div class="switches">
+    <!-- shown only for a club that moved; its words are written by team_breakdown.js (currentEra) -->
+    <div class="control-group" id="current-group" hidden>
+      <div class="checkbox-group">
+        <input type="checkbox" id="current">
+        <label for="current" id="current-label"></label>
+      </div>
+    </div>
+
     <div class="control-group">
       <div class="checkbox-group">
         <input type="checkbox" id="awards">

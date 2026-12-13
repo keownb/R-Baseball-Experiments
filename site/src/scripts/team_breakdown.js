@@ -13,6 +13,21 @@
       LAD: 'Los Angeles Dodgers', SDP: 'San Diego Padres', SFG: 'San Francisco Giants'
     };
 
+    // The clubs that moved to the city they play in now, and their first season there: each
+    // has a second set of charts that counts only the seasons since ({TEAM}_{scale}_{width}_current.svg;
+    // the same six as CURRENT_CLUB_SINCE in pipeline_jobs.R, the build's output check compares).
+    const currentEra = {
+      BAL: { city: 'Baltimore', since: 1954 },
+      MIN: { city: 'Minnesota', since: 1961 },
+      ATL: { city: 'Atlanta', since: 1966 },
+      WSN: { city: 'Washington', since: 2005 },
+      LAD: { city: 'Los Angeles', since: 1958 },
+      SFG: { city: 'San Francisco', since: 1958 }
+    };
+    // The switch's words, here and nowhere else (the label beside the checkbox and its tooltip)
+    const currentLabelText = e => `${e.city} era only (${e.since}–)`;
+    const currentTitleText = e => `Count only the seasons since the club moved to ${e.city} in ${e.since}. Everything starts from zero in ${e.since}.`;
+
     const teamSelect = document.getElementById('team');
     const scaleSelect = document.getElementById('scale');
     const widthSelect = document.getElementById('line-width');
@@ -21,6 +36,8 @@
     const postseasonCheck = document.getElementById('postseason');
     const namesCheck = document.getElementById('names');
     const labelsCheck = document.getElementById('labels');
+    const currentCheck = document.getElementById('current');
+    const currentGroup = document.getElementById('current-group'), currentLabel = document.getElementById('current-label');
     const plotHolder = document.getElementById('plot-holder');
 
     // --- URL state: this page's own settings, read on load (the viewer reads the shared ones) ---
@@ -29,6 +46,8 @@
     if (['linear', 'log'].includes(urlParams.get('scale'))) scaleSelect.value = urlParams.get('scale');
     if (['const', 'zscore'].includes(urlParams.get('width'))) widthSelect.value = urlParams.get('width');
     if (urlParams.has('names')) namesCheck.checked = urlParams.get('names') !== '0';
+    // current=1: the current club only. It counts for a club that has the switch, and is dropped for any other
+    currentCheck.checked = urlParams.get('current') === '1' && !!currentEra[teamSelect.value];
     // view=<zoom>_<x>_<y>[_<top>]: the view a copied link asks for (Copy link, below). It is
     // gone to once, when the link's chart has been drawn; the address itself does not keep it.
     let wantView = parseView(urlParams.get('view'));
@@ -49,9 +68,17 @@
     const { panzoom, imageWrapper, panzoomContainer, legendPin, playerHover, afterFrames, clientBox, panelBox, seenFrame, pinBarHeight } = viewer;
 
     let shownTeam = null;                       // the team of the chart last asked for
+    let shownCurrent = false;                   // ...and whether it was its current-club chart
     function updatePlot() {
       const team = teamSelect.value;
       const sameTeam = team === shownTeam, firstChart = shownTeam === null;
+      // The current-club switch: shown for the six clubs that moved, with that club's city and
+      // year. Its tick is kept while it is hidden, so it holds from one such club to the next;
+      // a club without the switch shows its one chart and its address does not carry the tick.
+      const era = currentEra[team];
+      currentGroup.hidden = !era;
+      if (era) { currentLabel.textContent = currentLabelText(era); currentLabel.title = currentTitleText(era); }
+      const current = !!era && currentCheck.checked;
       const scale = scaleSelect.value;
       const width = widthSelect.value;
       const war = warSelect.value;
@@ -59,10 +86,14 @@
       const showPostseason = postseasonCheck.checked;
       const showNames = namesCheck.checked;
 
-      // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg
+      // One file per team, scale and line width: {TEAM}_{scale}_{width}.svg, and for the current
+      // club only {TEAM}_{scale}_{width}_current.svg. The view is kept within one of the two
+      // (the years stand elsewhere in the other).
       const plotDir = war === 'fg' ? 'team_breakdowns_fg' : 'team_breakdowns';
-      viewer.loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=__BUILD_STAMP__`, team === shownTeam);
-      shownTeam = team;
+      const keepView = team === shownTeam && current === shownCurrent;
+      if (current) viewer.loadPlot(`${plotDir}/${team}_${scale}_${width}_current.svg?v=__BUILD_STAMP__`, keepView);
+      else viewer.loadPlot(`${plotDir}/${team}_${scale}_${width}.svg?v=__BUILD_STAMP__`, keepView);
+      shownTeam = team; shownCurrent = current;
       plotHolder.classList.toggle('hide-awards', !showAwards);
       plotHolder.classList.toggle('hide-postseason', !showPostseason);
       plotHolder.classList.toggle('hide-names', !showNames);
@@ -75,6 +106,7 @@
       if (scale !== 'linear') params.set('scale', scale);
       if (width !== 'const') params.set('width', width);
       if (war === 'fg') params.set('war', 'fg');
+      if (current) params.set('current', '1');
       if (showAwards) params.set('awards', '1');
       if (showPostseason) params.set('postseason', '1');
       if (!showNames) params.set('names', '0');
@@ -104,6 +136,7 @@
     postseasonCheck.addEventListener('change', updatePlot);
     namesCheck.addEventListener('change', updatePlot);
     labelsCheck.addEventListener('change', updatePlot);
+    currentCheck.addEventListener('change', updatePlot);
 
     // --- Copy link: the address, with the view added ---
     // The address says which chart is on show and how (updatePlot; the viewer's syncPlayerParam). The link
@@ -185,7 +218,7 @@
         teamName: c => teamNames[c] || c,
         teamHref: (c, id) => {
           const q = new URLSearchParams(window.location.search);
-          q.set('team', c); q.delete('panel'); q.delete('view'); q.set('player', id);
+          q.set('team', c); q.delete('panel'); q.delete('view'); q.delete('current'); q.set('player', id);   // another club's page opens on its whole history
           return 'team_breakdown?' + q;
         },
         gridHref: (pos, era, id) => {

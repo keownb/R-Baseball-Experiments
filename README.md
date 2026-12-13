@@ -15,6 +15,9 @@ Two interactive pages show pre-rendered SVGs, chosen by filename:
   `3b`, `of`, `sp`, `rp`; `era` is 1876, 1901, 1961, 1969, 1977, 1993 or 1998
 - `team_breakdowns/{TEAM}_{linear|log}_{const|zscore}.svg`
   — one team, nine position panels (`/team_breakdown`)
+- `team_breakdowns/{TEAM}_{linear|log}_{const|zscore}_current.svg` — the same for the six
+  clubs that moved, counting only the seasons in their current city (see "The current club
+  only" below)
 - `data/{pos}_{era}.csv` — the top-5 table behind each grid view
 - `plots/all_1901.png`, `team_breakdowns/SEA_linear_const.png` — landing-page cards / `og:image`
 - the same four with an `_fg` suffix for the FanGraphs WAR variants
@@ -116,6 +119,36 @@ that replaced them: one pattern in `site/src/worker.ts` sends `{name}_awards.svg
 The zoom library (Panzoom 4.5.1, MIT licence) is served by the site itself from
 `site/public/vendor/`, not from a CDN, so the chart pages run no script from another
 host. `SITE_LIBRARIES` in `pipeline_jobs.R` names the file and its checksum.
+
+### The current club only
+
+Six franchises moved to the city they play in now. `CURRENT_CLUB_SINCE` in `pipeline_jobs.R`
+names them with their first season there: BAL 1954, LAD 1958, SFG 1958, MIN 1961, ATL 1966
+(the Milwaukee years 1953-65 are before the move too), WSN 2005. The owner chose these six;
+the Athletics, Rangers, Brewers, Yankees and Angels are deliberately not among them.
+
+Each of the six has, beside its four team charts, the same four with `_current` in the name
+(4 variants x 2 WAR sources x 6 clubs = 48 charts), and the team page shows them when its
+"<City> era only" switch is on (`current=1` in the address; the switch is shown for these
+clubs only, off by default; its words are in one place, `currentEra` and the two lines
+under it in `site/src/scripts/team_breakdown.js`).
+
+Such a chart is drawn by the same function with `since = <year>`
+(`generate_team_position_plot()`; `render_one_job()` passes the job's `since`). The
+franchise's seasons before that year are removed before anything is computed: its WAR rows,
+its fielding, pitching and appearances rows (so a player's position, starter or reliever,
+and DH status come from his games for the club since the move; his career position, the
+fallback, is counted without the removed seasons too), and its postseason series. Cumulative
+WAR therefore starts at zero in that year, the top five and the gap-year players are picked
+over the seasons left, and the x axis and the subtitle's years start there. The z-scores of
+the line widths are league-wide and are not affected. The chart's title is the club's as on
+its other charts. With `since = NULL`, the default, none of this runs: every other chart is
+drawn exactly as before the argument existed.
+
+The player index (`player_index.R`) and the "On other charts" links do not know these
+charts: they lead to a club's page as it opens, on its whole history. The output check holds
+the page's table of clubs and years to `CURRENT_CLUB_SINCE`, every `_current` chart to its
+start year in the subtitle, and every name the page can ask for to a rendered file.
 
 ### Panel titles on the grid
 
