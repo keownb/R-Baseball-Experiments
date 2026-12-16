@@ -2,13 +2,16 @@ import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
-// The texts of the existing pages: about.md, grid_explorer.md, team_breakdown.md.
+// The texts of the existing pages: about.md, grid_explorer.md, team_breakdown.md, bottom5.md.
 // `intro` is the paragraph above the controls of a chart page; the Markdown under the
 // frontmatter is the "About this view" fold (for about.md: the page's text).
 const pages = defineCollection({
   loader: glob({ pattern: '*.md', base: './src/content/pages' }),
   schema: z.strictObject({
     intro: z.string().optional(),
+    // bottom5.md: its card on the landing page
+    card_title: z.string().optional(),
+    card: z.string().optional(),
   }),
 });
 
