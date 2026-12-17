@@ -372,8 +372,18 @@ for s in $SOURCES; do
   [ ! -d "$home" ] || mv "$home" "$home.old"
   cp -R "$STAGE/$d" "$home"
   rm -rf "$home.old"
-  # the player index of the "Find a player" box, read from this stage's charts (player_index.R)
-  "$RSCRIPT" player_index.R "$STAGE" "$s" "$home/players.json" 2>&1 | tee -a "$LOG/build.log"
+  # the player index of the "Find a player" box, read from the charts (player_index.R): this
+  # stage's, and from build/served those of a family this build did not render
+  "$RSCRIPT" player_index.R "$STAGE" "$s" "$home/players.json" "$SERVED" 2>&1 | tee -a "$LOG/build.log"
+done
+# The index of a source this build did not render is written again too, from build/served: the
+# Baseball-Reference one names the Bottom 5 charts (a --b5-only build may change it), and so
+# both files are always of the code that built the pages
+for s in br fg; do
+  case " $SOURCES " in *" $s "*) continue ;; esac
+  sfx=""; [ "$s" = fg ] && sfx="_fg"
+  if [ -d "$PUBLIC/data$sfx" ]; then home=$(cd "$PUBLIC/data$sfx" && pwd -P); else home="$PWD/$PUBLIC/data$sfx"; fi
+  "$RSCRIPT" player_index.R "$STAGE" "$s" "$home/players.json" "$SERVED" 2>&1 | tee -a "$LOG/build.log"
 done
 
 # 7. Stamp: the build record the pages take their cache-buster from and the live check reads

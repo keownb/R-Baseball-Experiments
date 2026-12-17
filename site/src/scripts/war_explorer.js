@@ -209,6 +209,7 @@
         era: eraSelect.value, hide,
         withGrid: p => !here.has(p.id),
         skip: p => here.has(p.id) && !p.clubs.some(c => !hide(p, c)),
+        more: p => OtherCharts.bottom5Link(p, c => GRID_NAMES[c] || c),
         teamName: c => GRID_NAMES[c] || c,
         teamHref: (c, id) => { const q = new URLSearchParams(teamPageQuery(c)); q.set('player', id); return 'team_breakdown?' + q; },
         gridHref: (pos, era, id) => {

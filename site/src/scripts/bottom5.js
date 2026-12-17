@@ -188,9 +188,36 @@
       return link.toString();
     }
 
-    // No "On other charts" rows here: the site's player index is of the WAR charts (the page gives
-    // the viewer an empty index in place of other_charts.js)
-    function otherOptions() { return { skip: () => true }; }
+    // "On other charts" (other_charts.js): a player with a line on another club's Bottom 5 chart
+    // (those clubs, each to its Bottom 5 page), and a player who is not on this chart but on the
+    // WAR charts; then his Team Breakdown page (the club of this chart if he is on it there, else
+    // his first) and his grid view
+    function otherOptions() {
+      const team = teamSelect.value;
+      return {
+        era: '1901', clubs: p => p.b5, hide: (p, c) => c === team, withGrid: () => true,
+        skip: p => !p.b5.some(c => c !== team) && (p.b5.includes(team) || (!p.clubs.length && !p.grid)),
+        teamName: c => teamNames[c] || c,
+        teamHref: (c, id) => {
+          const q = new URLSearchParams(window.location.search);
+          q.set('team', c); q.delete('panel'); q.delete('view'); q.delete('current'); q.set('player', id);   // another club's page opens on its whole history
+          return 'bottom5?' + q;
+        },
+        more: p => {
+          if (!p.clubs.length) return [];
+          const c = p.clubs.includes(team) ? team : p.clubs[0], q = new URLSearchParams();
+          q.set('team', c); q.set('player', p.id);
+          return [{ text: 'Team Breakdown', href: 'team_breakdown?' + q, title: (teamNames[c] || c) + ' Team Breakdown' }];
+        },
+        gridHref: (pos, era, id) => {
+          const q = new URLSearchParams();
+          if (pos !== 'all') q.set('pos', pos);
+          if (era !== '1901') q.set('era', era);
+          q.set('player', id);
+          return 'war_explorer?' + q;
+        }
+      };
+    }
 
     // --- Position pills ---
     // One pill per panel of the chart on show, in the chart's order, in the chart bar over the

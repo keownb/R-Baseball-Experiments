@@ -200,7 +200,7 @@
     }
 
     // "On other charts" (other_charts.js): every player the index has on another club's page, with
-    // those clubs and his grid view
+    // those clubs, his Bottom 5 chart and his grid view; and a player who is on a Bottom 5 chart only
     function otherOptions() {
       const team = teamSelect.value;
       const shared = () => {
@@ -214,7 +214,8 @@
       };
       return {
         era: '1901', hide: (p, c) => c === team, withGrid: () => true,
-        skip: p => !p.clubs.some(c => c !== team),
+        skip: p => !p.clubs.some(c => c !== team) && !(p.b5.length && !p.clubs.includes(team)),
+        more: p => OtherCharts.bottom5Link(p, c => teamNames[c] || c),
         teamName: c => teamNames[c] || c,
         teamHref: (c, id) => {
           const q = new URLSearchParams(window.location.search);

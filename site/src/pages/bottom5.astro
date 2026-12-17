@@ -8,6 +8,7 @@ import Layout from '../layouts/Layout.astro';
 import { stamp, stamped } from '../lib/build';
 import { pageText } from '../lib/texts';
 import script from '../scripts/bottom5.js?raw';
+import otherCharts from '../scripts/other_charts.js?raw';   // the Find a player box's "On other charts" rows
 import chartViewer from '../scripts/chart_viewer.js?raw';   // the chart viewer the chart pages share
 
 const { text, Content } = await pageText('bottom5');
@@ -234,8 +235,7 @@ if (!text.data.intro) throw new Error('src/content/pages/bottom5.md needs an int
     <a href="https://github.com/keownb/R-Baseball-Experiments" target="_blank">Source Code</a>
   </footer>
   </div>
-  <!-- in place of other_charts.js: an empty index, so Find a player lists this chart's players only -->
-  <script is:inline>window.OtherCharts = { load: () => Promise.resolve([]), index: () => [], find: () => [], anyMatch: () => null };</script>
+  <script is:inline set:html={stamped(otherCharts)}></script>
   <script is:inline set:html={chartViewer}></script>
   <script is:inline set:html={stamped(script)}></script>
 </Layout>
