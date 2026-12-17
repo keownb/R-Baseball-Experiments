@@ -289,7 +289,7 @@ A change of the pages or the texts alone needs no build: merge it.
    again with `--from-stage` it goes out under that stamp with the build record it has,
    so what is published is byte for byte what was built and checked.
 8. **Build the pages again**, now with this build's stamp and tables, and assemble
-   `build/served/`: `site/dist/` plus the four chart folders and the render
+   `build/served/`: `site/dist/` plus the five chart folders and the render
    manifests, byte for byte the site as it is served, so it can be verified before deploy.
 9. **Deploy the charts** (with `--deploy`) — every chart on disk is compared with
    what the site serves (a chart's `ETag` is the MD5 of its file), the changed and
@@ -298,6 +298,16 @@ A change of the pages or the texts alone needs no build: merge it.
    is on disk, that sampled charts match byte for byte and that an old chart
    address redirects (retried for about two minutes, since the edge can lag). The
    pages are not deployed from here.
+
+**The Bottom 5 charts** (the `bottom5` page, `bottom5_charts/`: 36 SVG and the landing
+card's PNG) are a chart family of their own inside these steps, as a WAR source is. Step 3
+calls `bottom5/render_bottom5.R`, step 5 `bottom5/check_bottom5.R` and then holds the built
+`bottom5.html` against the rendered files, and steps 8 and 9 treat `bottom5_charts/` as
+they treat the other four chart folders. `./build.sh --b5-only` builds this family alone
+(about two minutes and the pages): it never refreshes the feeds (their age is a warning,
+as with `--no-refresh`) and leaves the WAR charts as they are in `build/served/`;
+`--br-only` and `--fg-only` leave the Bottom 5 charts as they are. `bottom5/build.sh`
+runs the renderer and its check alone, into `build/bottom5/`, for work on the chart itself.
 
 Renders are deterministic (ggrepel's layout is seeded, and the repair of its
 labels uses no random numbers), so unchanged data gives byte-identical files.

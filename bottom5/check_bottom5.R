@@ -9,6 +9,8 @@
 # 4 picks again, worked out a second way straight from the BR feeds (30 whole-history charts)
 Sys.setenv(WAR_KEEP_CACHED_FEEDS = "1")
 OUT <- commandArgs(TRUE)[1]
+# --charts DIR: where the charts are (default: OUT/charts), as for render_bottom5.R
+CHARTS <- { a <- commandArgs(TRUE); i <- match("--charts", a); if (is.na(i)) file.path(OUT, "charts") else a[i + 1] }
 suppressPackageStartupMessages({ source("franchise_war_functions.R"); source("team_position_breakdown.R"); source("pipeline_jobs.R") })
 fails <- character(0); notes <- character(0); n <- 0
 note <- function(cond, msg) if (!isTRUE(cond)) notes <<- c(notes, msg)
@@ -19,7 +21,7 @@ ids <- vapply(man, `[[`, "", "id")
 ok(setequal(ids, want), paste("charts in the manifest:", length(ids), "of", length(want)))
 unesc <- function(s) gsub("&apos;|&#39;", "'", gsub("&amp;", "&", s))
 for (m in man) {
-  f <- file.path(OUT, "charts", paste0(m$id, ".svg")); if (!file.exists(f)) { ok(FALSE, paste(m$id, "no file")); next }
+  f <- file.path(CHARTS, paste0(m$id, ".svg")); if (!file.exists(f)) { ok(FALSE, paste(m$id, "no file")); next }
   x <- readLines(f, warn = FALSE, encoding = "UTF-8")
   ok(grepl("</svg>", x[length(x)], fixed = TRUE), paste(m$id, "file not closed"))
   ok(!any(grepl("#FE01", x, fixed = TRUE)), paste(m$id, "layer marks left"))
@@ -88,6 +90,9 @@ for (tc in names(TEAMS)) {
   }
 }
 if (length(notes)) cat(paste0("NOTE ", notes, "\n"), sep = "")
-ok(file.exists(file.path(OUT, "charts", "SEA.png")), "the landing card's picture charts/SEA.png")
+ok(file.exists(file.path(CHARTS, "SEA.png")), "the landing card's picture charts/SEA.png")
+# nothing else in the folder: it is uploaded and served as it is
+stale <- setdiff(list.files(CHARTS), c(paste0(want, ".svg"), "SEA.png"))
+ok(length(stale) == 0, paste("files in the chart folder that are no chart of this build:", paste(head(stale, 5), collapse = ", ")))
 cat(sprintf("%d checks, %d failed\n", n, length(fails))); if (length(fails)) { cat(paste0("FAIL ", fails, "\n"), sep = ""); quit(status = 1) }
 cat("BOTTOM5 CHECKS PASS\n")

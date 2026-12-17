@@ -5,7 +5,7 @@
 #
 # CLI:
 #   Rscript pipeline_checks.R data br|fg [--require-fresh]
-#   Rscript pipeline_checks.R outputs [ROOT] [--sources br,fg]
+#   Rscript pipeline_checks.R outputs [ROOT] [--sources br,fg] [--bottom5]
 # Exit status is non-zero when any check fails. Warnings never fail the run.
 #
 # Every check is a plain, inspectable rule; when a rule has to know about the
@@ -388,8 +388,11 @@ check_player_tags <- function(svg, chart) {
 # `html_dir` is the built site (site/dist after `npm run build` in site/): the pages
 # and the zoom library are read there. Needs the data loaded (for the facts the images must
 # reflect); loads it if not.
+# `sources`: the WAR sources this build rendered (none: a build of the Bottom 5 charts alone).
+# `bottom5`: TRUE if it rendered the Bottom 5 charts (root/bottom5_charts; their own check is
+# bottom5/check_bottom5.R, here only their page is held against them).
 validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_on_failure = TRUE, today = Sys.Date(),
-                             html_dir = "site/dist") {
+                             html_dir = "site/dist", bottom5 = FALSE) {
   rep <- new_report()
   if (is.null(REF_TABLES)) invisible(load_war_data(source = "br"))
   max_year <- max(ref_table("Appearances")$yearID)
@@ -656,13 +659,16 @@ validate_outputs <- function(root = "build/stage", sources = WAR_SOURCES, stop_o
   }
 
   # 5. HTML contract: every filename the pages can build is rendered
-  rep <- validate_html_contract(root, rep, html_dir)
+  rep <- validate_html_contract(root, rep, html_dir, sources, bottom5)
   finish_report(rep, "output checks", stop_on_failure)
 }
 
 # The pages construct filenames from their <select> values; make sure each one exists.
 # The pages are read as built (Astro writes them into site/dist), not from their sources.
-validate_html_contract <- function(root = "build/stage", rep = new_report(), html_dir = "site/dist") {
+# Files are looked for only of what this build rendered (`sources`, `bottom5`): the charts of
+# another family are not in the stage. What the pages themselves say is checked on every build.
+validate_html_contract <- function(root = "build/stage", rep = new_report(), html_dir = "site/dist",
+                                   sources = WAR_SOURCES, bottom5 = FALSE) {
   opt_values <- function(html, select_id) {
     block <- regmatches(html, regexpr(sprintf("(?s)<select id=\"%s\">.*?</select>", select_id), html, perl = TRUE))
     if (length(block) == 0) stop("no <select id=\"", select_id, "\"> in page")
@@ -672,9 +678,10 @@ validate_html_contract <- function(root = "build/stage", rep = new_report(), htm
   ex <- readChar(file.path(html_dir, "war_explorer.html"), 1e7, useBytes = TRUE)
   tb <- readChar(file.path(html_dir, "team_breakdown.html"), 1e7, useBytes = TRUE)
   want <- character(0)
-  for (src in opt_values(ex, "war-source")) for (pos in opt_values(ex, "position")) for (era in opt_values(ex, "era"))
+  rendered <- function(v) intersect(v, sources)
+  for (src in rendered(opt_values(ex, "war-source"))) for (pos in opt_values(ex, "position")) for (era in opt_values(ex, "era"))
     want <- c(want, file.path(output_dirs(src, root)$plots, sprintf("%s_%s.%s", pos, era, PLOT_EXT)))
-  for (src in opt_values(tb, "war-source")) for (tm in opt_values(tb, "team")) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width"))
+  for (src in rendered(opt_values(tb, "war-source"))) for (tm in opt_values(tb, "team")) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width"))
     want <- c(want, file.path(output_dirs(src, root)$breakdowns, sprintf("%s_%s_%s.%s", tm, sc, w, PLOT_EXT)))
   # the team page's "<City> era only" switch: its table of clubs and first seasons is the
   # pipeline's (CURRENT_CLUB_SINCE), and the charts it asks for are rendered
@@ -683,11 +690,29 @@ validate_html_contract <- function(root = "build/stage", rep = new_report(), htm
   rep <- check(rep, length(era) == length(CURRENT_CLUB_SINCE) && identical(page_since[names(CURRENT_CLUB_SINCE)], CURRENT_CLUB_SINCE),
                sprintf("team_breakdown.html's current-club switch names the pipeline's %d clubs and first seasons (page: %s)", length(CURRENT_CLUB_SINCE),
                        paste(sprintf("%s %d", names(page_since), page_since), collapse = ", ")))
-  for (src in opt_values(tb, "war-source")) for (tm in names(page_since)) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width"))
+  for (src in rendered(opt_values(tb, "war-source"))) for (tm in names(page_since)) for (sc in opt_values(tb, "scale")) for (w in opt_values(tb, "line-width"))
     want <- c(want, file.path(output_dirs(src, root)$breakdowns, sprintf("%s_%s_%s_current.%s", tm, sc, w, PLOT_EXT)))
   missing <- want[!file.exists(want)]
-  rep <- check(rep, length(want) > 300 && length(missing) == 0,
+  # (both sources: 442 files; one of them: 221; none, a build of the Bottom 5 charts alone: nothing to look for)
+  if (length(sources) > 0) rep <- check(rep, length(want) > 150 * length(sources) && length(missing) == 0,
         sprintf("HTML controls reference %d files, all rendered (missing %d: %s)", length(want), length(missing), paste(head(basename(missing), 5), collapse = ", ")))
+  # ---- the Bottom 5 page (bottom5.html; its charts are bottom5/render_bottom5.R's) ----
+  b5 <- readChar(file.path(html_dir, "bottom5.html"), 1e7, useBytes = TRUE)
+  era5 <- regmatches(b5, gregexpr("[A-Z]{3}: \\{ city: '[^']+', since: [0-9]{4} \\}", b5))[[1]]
+  since5 <- setNames(as.numeric(sub(".*since: ([0-9]{4}).*", "\\1", era5)), substr(era5, 1, 3))
+  rep <- check(rep, length(era5) == length(CURRENT_CLUB_SINCE) && identical(since5[names(CURRENT_CLUB_SINCE)], CURRENT_CLUB_SINCE),
+               sprintf("bottom5.html's current-club switch names the pipeline's %d clubs and first seasons (page: %s)", length(CURRENT_CLUB_SINCE),
+                       paste(sprintf("%s %d", names(since5), since5), collapse = ", ")))
+  rep <- check(rep, setequal(opt_values(b5, "team"), names(TEAMS)), "bottom5.html's team menu is the pipeline's 30 clubs")
+  if (bottom5) {
+    # the charts the page can ask for are exactly the charts rendered
+    want5 <- c(paste0(opt_values(b5, "team"), ".", PLOT_EXT), paste0(names(since5), "_current.", PLOT_EXT))
+    have5 <- list.files(file.path(root, "bottom5_charts"), pattern = paste0("\\.", PLOT_EXT, "$"))
+    rep <- check(rep, length(want5) == 36 && setequal(want5, have5),
+                 sprintf("bottom5.html's controls reference %d charts, exactly the %d rendered in bottom5_charts/ (missing: %s; not asked for: %s)", length(want5), length(have5),
+                         paste(head(setdiff(want5, have5), 5), collapse = ", "), paste(head(setdiff(have5, want5), 5), collapse = ", ")))
+    rep <- check(rep, file.exists(file.path(root, "bottom5_charts", "SEA.png")), "the landing card's picture bottom5_charts/SEA.png is rendered")
+  }
   # ...and the pages themselves: they build the file names the renderer writes, and have a
   # CSS rule for every layer their charts carry (a misspelt class would switch nothing)
   page_ok <- function(html, template, layers) {
@@ -711,18 +736,23 @@ validate_html_contract <- function(root = "build/stage", rep = new_report(), htm
   }
   rep <- check(rep, !any(vapply(list(ex, tb), function(html) grepl("<script[^>]+src=\"(https?:)?//", html), logical(1))),
                "neither chart page loads a script from another host")
+  rep <- check(rep, all(vapply(names(SITE_LIBRARIES), function(lib) grepl(sprintf("<script src=\"%s\"></script>", lib), b5, fixed = TRUE), logical(1))) &&
+                 !grepl("<script[^>]+src=\"(https?:)?//", b5), "bottom5.html loads the site's zoom library and no script from another host")
   # the team page's link preview shows a team breakdown, not the 30-team grid
   rep <- check(rep, grepl("<meta property=\"og:image\" content=\"https://baseball.bricekeown.net/team_breakdowns/SEA_linear_const.png\">", tb, fixed = TRUE),
                "team_breakdown.html's link preview (og:image) is the team-breakdown picture")
   rep <- check(rep, page_ok(ex, "${position}_${era}.svg", CHART_LAYERS$grid), "war_explorer.html asks for {pos}_{era}.svg and switches every grid layer")
   rep <- check(rep, page_ok(tb, "${team}_${scale}_${width}.svg", CHART_LAYERS$breakdown), "team_breakdown.html asks for {TEAM}_{scale}_{width}.svg and switches every breakdown layer")
-  check(rep, grepl("${team}_${scale}_${width}_current.svg", tb, fixed = TRUE), "team_breakdown.html asks for {TEAM}_{scale}_{width}_current.svg with its current-club switch on")
+  rep <- check(rep, grepl("${team}_${scale}_${width}_current.svg", tb, fixed = TRUE), "team_breakdown.html asks for {TEAM}_{scale}_{width}_current.svg with its current-club switch on")
+  # the Bottom 5 charts' layers: the team charts' without the gap-year names, and two of their own
+  check(rep, page_ok(b5, "bottom5_charts/${team}${current ? '_current' : ''}.svg", c("awards", "postseason", "labels", "lastplace", "bottom")),
+        "bottom5.html asks for bottom5_charts/{TEAM}.svg and {TEAM}_current.svg and switches every layer of a Bottom 5 chart")
 }
 
 # ---- CLI ----------------------------------------------------------------------------
 if (sys.nframe() == 0 && !interactive()) {
   a <- commandArgs(trailingOnly = TRUE)
-  if (length(a) == 0) stop("usage: Rscript pipeline_checks.R data br|fg [--require-fresh] | outputs [ROOT] [--sources br,fg] [--html-dir DIR]")
+  if (length(a) == 0) stop("usage: Rscript pipeline_checks.R data br|fg [--require-fresh] | outputs [ROOT] [--sources br,fg] [--bottom5] [--html-dir DIR]")
   if (a[1] == "data") {
     src <- if (length(a) >= 2 && !startsWith(a[2], "--")) a[2] else "br"
     d <- load_war_data(source = src)
@@ -731,6 +761,6 @@ if (sys.nframe() == 0 && !interactive()) {
     root <- if (length(a) >= 2 && !startsWith(a[2], "--")) a[2] else "build/stage"
     i <- match("--sources", a); srcs <- if (!is.na(i)) strsplit(a[i + 1], ",")[[1]] else WAR_SOURCES
     h <- match("--html-dir", a); html_dir <- if (!is.na(h)) a[h + 1] else "site/dist"
-    validate_outputs(root, srcs, html_dir = html_dir)
+    validate_outputs(root, srcs, html_dir = html_dir, bottom5 = "--bottom5" %in% a)
   } else stop("unknown command: ", a[1])
 }

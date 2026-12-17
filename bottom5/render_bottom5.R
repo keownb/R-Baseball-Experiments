@@ -1,5 +1,7 @@
 # render_bottom5.R — the WAA view (Top 5 greyed, Bottom 5 in rust) for every club.
-#   (from the repo's root)  Rscript bottom5/render_bottom5.R build/bottom5 [--only REGEX] [--cores N]
+#   (from the repo's root)  Rscript bottom5/render_bottom5.R build/bottom5 [--charts DIR] [--only REGEX] [--cores N]
+# --charts: the folder the charts are written into (default: <the folder given>/charts). The site's
+#   build.sh gives build/stage/bottom5 and --charts build/stage/bottom5_charts, the folder as served.
 # Its own build, beside the site's (bottom5/build.sh; the site's build.sh never calls it): it
 # sources the site's plotting functions as they are (cached feeds, never a refresh) and writes
 # only under the folder it is given.
@@ -14,7 +16,8 @@ args <- commandArgs(TRUE)
 OUT <- normalizePath(args[1], mustWork = FALSE)
 opt <- function(flag, default) { i <- match(flag, args); if (is.na(i) || i == length(args)) default else args[i + 1] }
 ONLY <- opt("--only", NULL); N_CORES <- as.integer(opt("--cores", 6))
-dir.create(file.path(OUT, "charts"), recursive = TRUE, showWarnings = FALSE)
+CHARTS <- normalizePath(opt("--charts", file.path(OUT, "charts")), mustWork = FALSE)
+dir.create(OUT, recursive = TRUE, showWarnings = FALSE); dir.create(CHARTS, recursive = TRUE, showWarnings = FALSE)
 suppressPackageStartupMessages({ source("franchise_war_functions.R"); source("team_position_breakdown.R"); source("pipeline_jobs.R") })
 WAR_SOURCE <- "br"
 wd <- suppressWarnings(suppressMessages(load_war_data(source = "br")))
@@ -101,7 +104,7 @@ bottom5_chart <- function(job) {
   for (i in seq_along(p$layers)) if (inherits(p$layers[[i]]$geom, "GeomLabelPlaced"))
     for (nm in intersect(names(p$layers[[i]]$aes_params), c("colour", "color"))) p$layers[[i]]$aes_params[[nm]] <- TOP_GREY
   p <- suppressMessages(p + scale_y_continuous(trans = "pseudo_log", breaks = c(-50, -20, -10, -5, -2, 0, 2, 5, 10, 20, 50, 100)))
-  f <- file.path(OUT, "charts", paste0(job$id, if (site) ".svg" else ".png"))
+  f <- file.path(CHARTS, paste0(job$id, if (site) ".svg" else ".png"))
   if (!site) { save_plot(f, p, 20, 3 * n_pos + 2, 150); return(list(id = paste0(job$id, ".png"), png = TRUE)) }
   # the site's player tags (tag_svg.R): the Bottom 5's lines, dashes and names are tagged as the
   # Top 5's are; the tooltip's total is the chart's own column, so it is WAA
@@ -133,7 +136,7 @@ message(length(jobs), " charts, ", N_CORES, " cores")
 cl <- parallel::makeCluster(min(N_CORES, length(jobs)))
 invisible(parallel::clusterEvalQ(cl, suppressPackageStartupMessages({ Sys.setenv(WAR_KEEP_CACHED_FEEDS = "1")
   source("franchise_war_functions.R"); source("team_position_breakdown.R"); source("pipeline_jobs.R") })))
-parallel::clusterExport(cl, c("WAR_bat", "WAR_pitch", "award_data", "REF_TABLES", "WAR_SOURCE", "OUT", "RUST", "TOP_GREY", "BOTTOM_N", "TOP_LBL", "BOT_KEY", "bottom5_chart", "last_place", "LAST_LINETYPES", "LAST_THROUGH"))
+parallel::clusterExport(cl, c("WAR_bat", "WAR_pitch", "award_data", "REF_TABLES", "WAR_SOURCE", "OUT", "CHARTS", "RUST", "TOP_GREY", "BOTTOM_N", "TOP_LBL", "BOT_KEY", "bottom5_chart", "last_place", "LAST_LINETYPES", "LAST_THROUGH"))
 t0 <- Sys.time()
 res <- parallel::parLapplyLB(cl, jobs, function(j) tryCatch(bottom5_chart(j), error = function(e) list(id = j$id, error = conditionMessage(e))))
 parallel::stopCluster(cl)
