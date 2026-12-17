@@ -20,6 +20,7 @@
     //   onPlayers()      the chart's players have been read (or there is no chart)
     //   linkNamesView()  whether the link that opened the page names a view of its own
     //   onLinkDropped()  another chart was chosen before the link's had come
+    //   warLabel         what the tooltip calls a player's total, where it is not WAR (the Bottom 5 page: WAA)
     // The page calls viewer.loadPlot(url, keepView), viewer.layoutLegends() and
     // viewer.playerParamInto(params, sameChart, firstChart) from its updatePlot; the rest of what
     // is returned (at the foot) is what the pages' own parts read.
@@ -389,7 +390,7 @@
         const ent = readEntities(svg);
         PLAYERS = ent.players; DUPS = ent.dups; PANELS = ent.panels;
         PLAYER_SITE = ent.src === 'fg' ? 'FanGraphs' : 'Baseball-Reference';
-        WAR_LABEL = ent.src === 'fg' ? 'fWAR' : 'bWAR';
+        WAR_LABEL = page.warLabel || (ent.src === 'fg' ? 'fWAR' : 'bWAR');
         // each panel's lines get an invisible wide twin in a hit layer, over the lines but
         // under that panel's award markers and labels
         const byPanel = new Map();

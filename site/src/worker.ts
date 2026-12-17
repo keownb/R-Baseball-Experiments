@@ -10,7 +10,8 @@ interface Env {
   };
 }
 
-const CHART = /^\/((?:plots|team_breakdowns)(?:_fg)?\/\w+\.(svg|png))$/;
+// bottom5_charts/: the Bottom 5 page's charts (their own build, bottom5/build.sh)
+const CHART = /^\/((?:(?:plots|team_breakdowns)(?:_fg)?|bottom5_charts)\/\w+\.(svg|png))$/;
 // Until December 2026 every overlay combination of a chart was a file of its own:
 // {name}_awards.svg, {name}_postseason.svg and {name}_all.svg beside {name}.svg.  Those addresses
 // answer with a redirect to the one chart that now holds every overlay as a switchable layer, so

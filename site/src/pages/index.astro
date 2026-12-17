@@ -1,6 +1,11 @@
 ---
-// Home page. The markup is the live page's; the one addition is the Blog link in the header.
+// Home page. The markup is the live page's; the additions are the Blog link in the header and
+// the Bottom 5 card under the two previews (its title and text: src/content/pages/bottom5.md).
 import Layout from '../layouts/Layout.astro';
+import { pageText } from '../lib/texts';
+
+const bottom5 = (await pageText('bottom5')).text.data;
+if (!bottom5.card_title || !bottom5.card) throw new Error('src/content/pages/bottom5.md needs card_title and card');
 ---
 <Layout
   title="MLB Franchise WAR Visualizations"
@@ -37,6 +42,10 @@ import Layout from '../layouts/Layout.astro';
     .preview h2 a { color: var(--ink); }
     .preview h2 a:hover { color: var(--accent); }
     .preview p { color: var(--muted); font-size: 0.95rem; line-height: 1.6; }
+    /* the third card stands under the first two, across both columns: its picture is a band
+       of the chart's top */
+    .preview.wide { grid-column: 1 / -1; }
+    .preview.wide a.shot { height: clamp(220px, 34vh, 360px); }
     @media (max-width: 720px) {
       .previews { grid-template-columns: 1fr; }
       .preview a.shot { height: auto; aspect-ratio: 16 / 10; }
@@ -57,6 +66,7 @@ import Layout from '../layouts/Layout.astro';
       <nav>
         <a href="war_explorer">30-Team Grid Explorer</a>
         <a href="team_breakdown">Team Position Breakdown</a>
+        <a href="bottom5">{bottom5.card_title}</a>
         <a href="about">About &amp; methodology</a>
         <a href="blog">Blog</a>
       </nav>
@@ -84,6 +94,18 @@ import Layout from '../layouts/Layout.astro';
           <p>
             Dive into a single franchise, one panel per position. Explore how a
             team built value at each position across its history.
+          </p>
+        </figcaption>
+      </figure>
+
+      <figure class="preview wide">
+        <a class="shot" href="bottom5">
+          <img src="bottom5_charts/SEA.png" alt="Bottom 5 chart preview" loading="lazy">
+        </a>
+        <figcaption>
+          <h2><a href="bottom5">{bottom5.card_title}</a></h2>
+          <p>
+            {bottom5.card}
           </p>
         </figcaption>
       </figure>
