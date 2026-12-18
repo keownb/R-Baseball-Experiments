@@ -214,7 +214,7 @@
       };
       return {
         era: '1901', hide: (p, c) => c === team, withGrid: () => true,
-        skip: p => !p.clubs.some(c => c !== team) && !(p.b5.length && !p.clubs.includes(team)),
+        skip: p => !p.clubs.some(c => c !== team) && !p.b5.length && !p.grid,
         more: p => OtherCharts.bottom5Link(p, c => teamNames[c] || c),
         teamName: c => teamNames[c] || c,
         teamHref: (c, id) => {

@@ -57,6 +57,8 @@
       // page, the Team Breakdown from the Bottom 5 page), then at most one grid view. On the
       // Bottom 5 page the clubs are those of the Bottom 5 charts (opt.clubs). Each is a link; the row's own target (Enter, or a
       // click beside the links) is the first of them.
+      // The Athletics' charts are filed under OAK; the row shows the club's code of today.
+      const CLUB_LABEL = { OAK: 'ATH' };
       function row(p, i, opt) {
         const li = document.createElement('li');
         li.id = 'player-opt-' + i; li.setAttribute('role', 'option'); li.dataset.i = i; li.className = 'other';
@@ -69,7 +71,7 @@
           meta.append(a); links.push(href);
         };
         const clubs = (opt.clubs ? opt.clubs(p) : p.clubs).filter(c => !opt.hide(p, c));
-        clubs.slice(0, clubs.length > 4 ? 3 : 4).forEach(c => add(c, opt.teamHref(c, p.id), opt.teamName(c)));
+        clubs.slice(0, clubs.length > 4 ? 3 : 4).forEach(c => add(CLUB_LABEL[c] || c, opt.teamHref(c, p.id), opt.teamName(c)));
         if (clubs.length > 4) {
           const rest = clubs.slice(3);
           meta.append(' · ');

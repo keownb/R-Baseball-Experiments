@@ -196,7 +196,7 @@
       const team = teamSelect.value;
       return {
         era: '1901', clubs: p => p.b5, hide: (p, c) => c === team, withGrid: () => true,
-        skip: p => !p.b5.some(c => c !== team) && (p.b5.includes(team) || (!p.clubs.length && !p.grid)),
+        skip: p => !p.b5.some(c => c !== team) && !p.clubs.length && !p.grid,
         teamName: c => teamNames[c] || c,
         teamHref: (c, id) => {
           const q = new URLSearchParams(window.location.search);

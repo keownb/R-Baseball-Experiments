@@ -197,18 +197,18 @@
     });
 
     // "On other charts" (other_charts.js): every player the index has with a chart this view does
-    // not show him on: his club pages, without the clubs he has a panel line for here, and, for a
+    // not show him on: his club pages and his Bottom 5 chart, and, for a
     // player not on this view at all, his grid view (in this era if he is on it there)
     function otherOptions() {
       const here = new Map();                   // player -> the clubs he has a line for on this view
       const players = viewer.players();
       viewer.searchEntries().forEach(e => { if (!here.has(e.pk)) here.set(e.pk, new Set()); here.get(e.pk).add(players[e.row].panel); });
-      const hide = (p, c) => here.has(p.id) && here.get(p.id).has(c);
+      const hide = () => false;                 // a club's team page is another chart, also for a player with a line in that club's panel here
       const shared = () => new URLSearchParams(teamPageQuery(null));
       return {
         era: eraSelect.value, hide,
         withGrid: p => !here.has(p.id),
-        skip: p => here.has(p.id) && !p.clubs.some(c => !hide(p, c)),
+        skip: p => here.has(p.id) && !p.clubs.length && !p.b5.length,
         more: p => OtherCharts.bottom5Link(p, c => GRID_NAMES[c] || c),
         teamName: c => GRID_NAMES[c] || c,
         teamHref: (c, id) => { const q = new URLSearchParams(teamPageQuery(c)); q.set('player', id); return 'team_breakdown?' + q; },
