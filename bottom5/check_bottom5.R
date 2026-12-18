@@ -25,13 +25,29 @@ for (m in man) {
   x <- readLines(f, warn = FALSE, encoding = "UTF-8")
   ok(grepl("</svg>", x[length(x)], fixed = TRUE), paste(m$id, "file not closed"))
   ok(!any(grepl("#FE01", x, fixed = TRUE)), paste(m$id, "layer marks left"))
-  ok(sum(grepl("class='lgd lgd-", x, fixed = TRUE)) == 3, paste(m$id, "legends"))
-  # the line legend: the three kinds of line, then the three last-place line styles (every chart)
+  ok(sum(grepl("class='lgd lgd-", x, fixed = TRUE)) == 4, paste(m$id, "legends"))
+  # the line legend: the three kinds of line and nothing else (every chart)
   lg <- which(startsWith(x, "<g class='lgd lgd-lines'"))
-  ok(length(lg) == 1 && all(startsWith(x[lg + 1:6], "<line ")) && x[lg + 13] == "</g>" &&
-       identical(sub("^<text [^>]*>([^<]*)</text>$", "\\1", x[lg + 10:12]), c("Worst in MLB", "Worst in league", "Last in division")) &&
-       identical(grepl("stroke-dasharray", x[lg + 4:6]), c(FALSE, TRUE, TRUE)) && all(grepl("stroke: #A63D2F;", x[lg + 4:6], fixed = TRUE)),
-     paste(m$id, "line legend: six keys, the last three the last-place styles"))
+  ok(length(lg) == 1 && all(startsWith(x[lg + 1:3], "<line ")) && all(startsWith(x[lg + 4:6], "<text ")) && x[lg + 7] == "</g>",
+     paste(m$id, "line legend: three keys"))
+  # the Last Place legend (every chart): a legend of its own as the Postseason legend is, with its
+  # title, the three line styles and their three labels; first in its row (left of Postseason);
+  # each key drawn as the chart's last-place lines are (rust, the lines' own width and opacity)
+  ll <- which(startsWith(x, "<g class='lgd lgd-lastplace' data-x='")); lps <- which(startsWith(x, "<g class='lgd lgd-postseason' data-x='"))
+  lgd_x <- function(i) as.numeric(sub("^<g class='lgd lgd-[a-z]+' data-x='([-0-9.]+)'.*$", "\\1", x[i]))
+  lgd_w <- function(i) as.numeric(sub("^.* data-w='([-0-9.]+)'.*$", "\\1", x[i]))
+  style_of <- function(l, what) sub(sprintf("^.*[' ]%s: ([^;]+);.*$", what), "\\1", l)
+  drawn <- grep("^<line ", x[which(x == "<g class='lyr-lastplace'>") + 1], value = TRUE)     # a last-place line of the chart, if it has one
+  ok(length(ll) == 1 && length(lps) == 1 && !grepl("data-row", x[ll], fixed = TRUE) &&
+       sub("^<text [^>]*>([^<]*)</text>$", "\\1", x[ll + 1]) == "Last Place" &&
+       all(startsWith(x[ll + 2:4], "<line ")) && x[ll + 8] == "</g>" &&
+       identical(sub("^<text [^>]*>([^<]*)</text>$", "\\1", x[ll + 5:7]), c("Worst in MLB", "Worst in league", "Last in division")) &&
+       identical(grepl("stroke-dasharray", x[ll + 2:4]), c(FALSE, TRUE, TRUE)) && all(grepl("stroke: #A63D2F;", x[ll + 2:4], fixed = TRUE)) &&
+       all(style_of(x[ll + 2:4], "stroke-width") == "0.85") && all(style_of(x[ll + 2:4], "stroke-opacity") == "0.50") &&
+       lgd_x(ll) < lgd_x(lps) && lgd_w(ll) > 0 && abs(lgd_x(ll) + lgd_w(ll) - lgd_x(lps)) < 0.011,
+     paste(m$id, "Last Place legend: its title, three keys in the lines' own drawing, three labels, left of Postseason"))
+  ok(length(drawn) == 0 || (all(style_of(drawn, "stroke-width") == "0.85") && all(style_of(drawn, "stroke-opacity") == "0.50") && all(grepl("stroke: #A63D2F;", drawn, fixed = TRUE))),
+     paste(m$id, "last-place lines are not drawn as their keys are"))
   # each layer's lines: from its opening tag to the next </g>
   inside <- function(cls) { o <- which(x == sprintf("<g class='lyr-%s'>", cls)); cl <- which(x == "</g>")
     unlist(lapply(o, function(i) x[seq(i + 1, min(cl[cl > i]) - 1)[seq_len(min(cl[cl > i]) - 1 - i)]])) }

@@ -33,10 +33,14 @@ award_data <- load_award_data()
 # by the widest field it was last in (ties count). Lahman's Teams table, so through its last season.
 LAST_LEVELS <- c("Worst record in baseball", "Worst record in league", "Last in division")
 LAST_LINETYPES <- c("solid", "dashed", "dotted")
-# What the chart's legend calls the three (the site's charts; until 2026-12-17 the page showed this
-# key beside its Last Place switch). All three are in every chart's legend, whether or not the
-# club has a season of each: they are keys of the line legend, after its three kinds of line.
+# What the chart's legend calls the three (the site's charts). They are a legend of their own,
+# "Last Place", made the way the Postseason legend is made: in the legend's second row (before
+# Postseason, as the page's switches stand), each key drawn by its own layer exactly as that layer
+# draws its lines (same colour, opacity, width and line type: no override), and a group of its own
+# in the file (lgd-lastplace) that the page hides with the Last Place switch. All three are in
+# every chart's legend, whether or not the club has a season of each.
 LAST_LABELS <- c("Worst in MLB", "Worst in league", "Last in division")
+LAST_TITLE <- "Last Place"
 # Seasons Lahman does not have yet come from standings_<year>.csv beside this script (2026: MLB
 # Stats API standings, fetched once on 2026-12-16 with the owner's OK; never fetched by a build).
 HERE <- dirname(normalizePath(sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[1])))
@@ -89,12 +93,13 @@ bottom5_chart <- function(job) {
     mutate(award = factor(award, levels = c("MVP", "CYA", "AS")), cumWAR = season_mid_y(cumWAR - WAR, cumWAR, TRUE))
   lp <- last_place %>% filter(franchise == tc, is.null(job$since) | yearID >= (job$since %||% 0)) %>% mutate(lt = LAST_LINETYPES[level])
   p <- p +
-    # the site's chart: one layer per level, its colour the level's legend key (rust, as the scale
-    # below says), so the line legend gets the three line styles. A level the club has no season of
-    # is a layer of one row without a year: no line, but its key. The card: as before, no keys
+    # the site's chart: one layer per level, with the level as its opacity (0.5 for every level, the
+    # scale below), which gives the three their own legend; colour, width and line type are the
+    # layer's own, so a key is drawn as its lines are. A level the club has no season of is a layer
+    # of one row without a year: no line, but its key. The card: as before, no keys
     (if (site) switchable("names", TRUE, lapply(seq_along(LAST_LEVELS), function(k) {
       rows <- lp[lp$level == k, "yearID"]; if (nrow(rows) == 0) rows <- data.frame(yearID = NA_real_)
-      geom_vline(data = rows, aes(xintercept = yearID, colour = !!LAST_LABELS[[k]]), linetype = LAST_LINETYPES[k], alpha = 0.5, linewidth = 0.4,
+      geom_vline(data = rows, aes(xintercept = yearID, alpha = !!LAST_LABELS[[k]]), linetype = LAST_LINETYPES[k], colour = RUST, linewidth = 0.4,
                  key_glyph = "path", na.rm = TRUE) }))
      else lapply(sort(unique(lp$level)), function(k) geom_vline(data = lp[lp$level == k, ], aes(xintercept = yearID), linetype = LAST_LINETYPES[k], colour = RUST, alpha = 0.5, linewidth = 0.4))) +
     geom_hline(yintercept = 0, colour = "gray55", linewidth = 0.3) +
@@ -105,12 +110,16 @@ bottom5_chart <- function(job) {
       fill = alpha("white", 0.92), label.size = 0.3, label.r = unit(0, "pt"), label.padding = unit(0.15, "lines"),
       segment.size = 0.3, segment.alpha = 0.6, min.segment.length = 0, max.overlaps = Inf, max.time = 3,
       nudge_y = -0.7, box.padding = 0.25, seed = 42, show.legend = FALSE)) +
-    suppressMessages(scale_color_manual(name = NULL, breaks = c(TOP_KEY, BOT_KEY, OTHER_KEY, if (site) LAST_LABELS),
-      labels = c(TOP_LBL, BOT_KEY, sub("WAR", "WAA", OTHER_KEY), if (site) LAST_LABELS),
-      values = setNames(c(TOP_GREY, RUST, "gray75", rep(RUST, 3)), c(TOP_KEY, BOT_KEY, OTHER_KEY, LAST_LABELS)))) +
-    guides(color = guide_legend(order = 1, nrow = 1, override.aes = c(list(linewidth = c(1.2, 1, 0.3, if (site) rep(0.6, 3))),
-      # the last-place keys darker than the lines are drawn (0.5), so that dashes and dots can be told apart in a key
-      if (site) list(alpha = c(NA, NA, 0.5, rep(0.85, 3)))))) +
+    suppressMessages(scale_color_manual(name = NULL, breaks = c(TOP_KEY, BOT_KEY, OTHER_KEY),
+      labels = c(TOP_LBL, BOT_KEY, sub("WAR", "WAA", OTHER_KEY)),
+      values = setNames(c(TOP_GREY, RUST, "gray75"), c(TOP_KEY, BOT_KEY, OTHER_KEY)))) +
+    guides(color = guide_legend(order = 1, override.aes = list(linewidth = c(1.2, 1, 0.3)))) +
+    # the Last Place legend: first in the second row, then Postseason and Awards as on a team chart
+    (if (site) list(scale_alpha_manual(name = LAST_TITLE, breaks = LAST_LABELS, values = setNames(rep(0.5, 3), LAST_LABELS)),
+      guides(alpha = guide_legend(order = 2), linetype = guide_legend(order = 3),
+             shape = guide_legend(order = 4, theme = theme(legend.key.width = unit(0.6, "cm"))),
+             size = guide_legend(order = 4, theme = theme(legend.key.width = unit(0.6, "cm"))),
+             fill = guide_legend(order = 4, theme = theme(legend.key.width = unit(0.6, "cm")))))) +
     labs(title = sprintf("%s — Cumulative WAA by Position%s", tn, if (is.null(job$since)) "" else sprintf(" (since %d)", job$since)),
          subtitle = "Top 5 (grey) and Bottom 5 per position | Bottom 5: lowest cumulative WAA with the club, no playing-time minimum | 0 = average player",
          y = "Cumulative WAA", caption = "Source: Baseball-Reference WAA + Lahman")
@@ -124,6 +133,9 @@ bottom5_chart <- function(job) {
   # the line legend becomes a group as on the team charts (the pages' pinned legend copies it):
   # save_plot() knows it by its first label, which is this chart's own here (this process only)
   assign("LINE_LEGEND_FIRST_LABEL", TOP_LBL, envir = globalenv())
+  # ...and the Last Place legend a group as the Postseason and Awards legends are (lgd-lastplace,
+  # with its place and the distance to the next legend): save_plot() knows a legend by its title
+  assign("LEGEND_GROUPS", replace(LEGEND_GROUPS, "lastplace", paste0("^", LAST_TITLE, "$")), envir = globalenv())
   tagged <- attr(save_plot(f, p, 20, 3 * n_pos + 2, player_tags = list(src = "br", chart = paste0("bottom5_charts/", job$id),
     panel_col = "position", seasons = seasons, fg_ids = NULL)), "player_tags")
   x <- readLines(f, warn = FALSE)
@@ -149,7 +161,7 @@ message(length(jobs), " charts, ", N_CORES, " cores")
 cl <- parallel::makeCluster(min(N_CORES, length(jobs)))
 invisible(parallel::clusterEvalQ(cl, suppressPackageStartupMessages({ Sys.setenv(WAR_KEEP_CACHED_FEEDS = "1")
   source("franchise_war_functions.R"); source("team_position_breakdown.R"); source("pipeline_jobs.R") })))
-parallel::clusterExport(cl, c("WAR_bat", "WAR_pitch", "award_data", "REF_TABLES", "WAR_SOURCE", "OUT", "CHARTS", "RUST", "TOP_GREY", "BOTTOM_N", "TOP_LBL", "BOT_KEY", "bottom5_chart", "last_place", "LAST_LEVELS", "LAST_LINETYPES", "LAST_LABELS", "LAST_THROUGH"))
+parallel::clusterExport(cl, c("WAR_bat", "WAR_pitch", "award_data", "REF_TABLES", "WAR_SOURCE", "OUT", "CHARTS", "RUST", "TOP_GREY", "BOTTOM_N", "TOP_LBL", "BOT_KEY", "bottom5_chart", "last_place", "LAST_LEVELS", "LAST_LINETYPES", "LAST_LABELS", "LAST_TITLE", "LAST_THROUGH"))
 t0 <- Sys.time()
 res <- parallel::parLapplyLB(cl, jobs, function(j) tryCatch(bottom5_chart(j), error = function(e) list(id = j$id, error = conditionMessage(e))))
 parallel::stopCluster(cl)

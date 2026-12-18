@@ -75,8 +75,9 @@ if (!text.data.intro) throw new Error('src/content/pages/bottom5.md needs an int
     .bar-buttons { display: flex; gap: 4px; margin-left: 6px; }
     .chart-bar .reset-btn { font-size: 12px; height: 22px; padding: 0 8px; box-sizing: border-box; white-space: nowrap; }
     @media (max-width: 1140px) { .chart-bar { margin-top: 0; flex-wrap: wrap; } }       /* no room beside the hint: a line of its own */
-    /* this page's own two layers (the other layers' rules are in the shared stylesheet) */
-    .hide-lastplace .lyr-lastplace, .hide-bottom .lyr-bottom { display: none; }
+    /* this page's own two layers (the other layers' rules are in the shared stylesheet); the
+       Last Place legend goes with its lines, as the Postseason legend does */
+    .hide-lastplace .lyr-lastplace, .hide-lastplace .lgd-lastplace, .hide-bottom .lyr-bottom { display: none; }
     svg .lyr-lastplace { pointer-events: none; }
   </style>
   <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>

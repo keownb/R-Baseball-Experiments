@@ -30,6 +30,7 @@
       const warSelect = document.getElementById('war-source');
       const awardsCheck = document.getElementById('awards');
       const postseasonCheck = document.getElementById('postseason');
+      const lastplaceCheck = document.getElementById('lastplace');      // the Bottom 5 page only
       const labelsCheck = document.getElementById('labels');
       const plotHolder = document.getElementById('plot-holder');
       const resetBtn = document.getElementById('reset-zoom');
@@ -200,7 +201,8 @@
       function layoutLegends() {
         const groups = [...plotHolder.querySelectorAll('g.lgd')];
         const off = g => (g.classList.contains('lgd-awards') && !awardsCheck.checked) ||
-                         (g.classList.contains('lgd-postseason') && !postseasonCheck.checked);
+                         (g.classList.contains('lgd-postseason') && !postseasonCheck.checked) ||
+                         (g.classList.contains('lgd-lastplace') && lastplaceCheck && !lastplaceCheck.checked);
         for (const g of groups) {
           const x = parseFloat(g.getAttribute('data-x'));
           let dx = 0;
