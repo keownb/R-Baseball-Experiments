@@ -78,10 +78,6 @@ if (!text.data.intro) throw new Error('src/content/pages/bottom5.md needs an int
     /* this page's own two layers (the other layers' rules are in the shared stylesheet) */
     .hide-lastplace .lyr-lastplace, .hide-bottom .lyr-bottom { display: none; }
     svg .lyr-lastplace { pointer-events: none; }
-    /* the key to the last-place lines, beside their switch: the three line styles as drawn */
-    .lastplace-key { display: inline-flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
-    .lastplace-key svg { width: 22px; height: 8px; vertical-align: middle; margin-right: 3px; }
-    .lastplace-key line { stroke: #A63D2F; stroke-width: 1.4; }
   </style>
   <div class="narrow-note">Built for large displays; best viewed on a desktop monitor.</div>
   <div class="page-wide">
@@ -164,11 +160,6 @@ if (!text.data.intro) throw new Error('src/content/pages/bottom5.md needs an int
       <div class="checkbox-group">
         <input type="checkbox" id="lastplace" checked>
         <label for="lastplace" title="A line in every season the club finished last. Solid: the worst record in baseball. Dashed: the worst in its league. Dotted: last in its division.">Last Place</label>
-        <span class="lastplace-key" aria-hidden="true">
-          <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4"/></svg>worst in MLB</span>
-          <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke-dasharray="5 3"/></svg>worst in league</span>
-          <span><svg viewBox="0 0 22 8"><line x1="0" y1="4" x2="22" y2="4" stroke-dasharray="1.5 3"/></svg>last in division</span>
-        </span>
       </div>
     </div>
 

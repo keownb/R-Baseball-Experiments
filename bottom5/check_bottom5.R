@@ -26,6 +26,12 @@ for (m in man) {
   ok(grepl("</svg>", x[length(x)], fixed = TRUE), paste(m$id, "file not closed"))
   ok(!any(grepl("#FE01", x, fixed = TRUE)), paste(m$id, "layer marks left"))
   ok(sum(grepl("class='lgd lgd-", x, fixed = TRUE)) == 3, paste(m$id, "legends"))
+  # the line legend: the three kinds of line, then the three last-place line styles (every chart)
+  lg <- which(startsWith(x, "<g class='lgd lgd-lines'"))
+  ok(length(lg) == 1 && all(startsWith(x[lg + 1:6], "<line ")) && x[lg + 13] == "</g>" &&
+       identical(sub("^<text [^>]*>([^<]*)</text>$", "\\1", x[lg + 10:12]), c("Worst in MLB", "Worst in league", "Last in division")) &&
+       identical(grepl("stroke-dasharray", x[lg + 4:6]), c(FALSE, TRUE, TRUE)) && all(grepl("stroke: #A63D2F;", x[lg + 4:6], fixed = TRUE)),
+     paste(m$id, "line legend: six keys, the last three the last-place styles"))
   # each layer's lines: from its opening tag to the next </g>
   inside <- function(cls) { o <- which(x == sprintf("<g class='lyr-%s'>", cls)); cl <- which(x == "</g>")
     unlist(lapply(o, function(i) x[seq(i + 1, min(cl[cl > i]) - 1)[seq_len(min(cl[cl > i]) - 1 - i)]])) }
