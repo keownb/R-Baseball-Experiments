@@ -17,6 +17,8 @@
               clubs: r[3] ? r[3].split(' ') : [],
               // his clubs on the Bottom 5 charts (1: the same as clubs; none on FanGraphs)
               b5: r[5] === 1 ? r[3].split(' ') : r[5] ? r[5].split(' ') : [],
+              // the clubs where he is one of a position's Bottom 5 (not a greyed Top 5 line)
+              bot: r[6] ? r[6].split(' ') : [],
               grid: r[4] ? { pos: r[4].split(' ')[0], eras: r[4].split(' ').slice(1) } : null
             })) : null;
             return loaded[src];
@@ -91,13 +93,13 @@
         return li;
       }
       const NONE_ANYWHERE = 'No player with that name on any chart (one-season stays under 2 WAR aren’t drawn)';
-      // The link to a Bottom 5 chart from a WAR page: his first club with a line there, the
+      // The link to a Bottom 5 chart from a WAR page, for a Bottom 5 player only: his first such club, the
       // others in its title. None on FanGraphs (the index has no Bottom 5 clubs there).
       function bottom5Link(p, teamName) {
-        if (!p.b5.length) return [];
-        const q = new URLSearchParams(); q.set('team', p.b5[0]); q.set('player', p.id);
+        if (!p.bot.length) return [];
+        const q = new URLSearchParams(); q.set('team', p.bot[0]); q.set('player', p.id);
         return [{ text: 'Bottom 5', href: 'bottom5?' + q,
-                  title: p.b5.length > 1 ? 'Bottom 5 charts: ' + p.b5.map(teamName).join(', ') : teamName(p.b5[0]) + ' Bottom 5 chart' }];
+                  title: p.bot.length > 1 ? 'Bottom 5 charts: ' + p.bot.map(teamName).join(', ') : teamName(p.bot[0]) + ' Bottom 5 chart' }];
       }
       return { load, index, find, anyMatch, row, header, bottom5Link, NONE_ANYWHERE };
     })();

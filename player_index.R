@@ -24,6 +24,8 @@
 # Output: {"v":2,"src":..,"p":[[id, name, war, clubs, views, b5], ...]}, players by WAR, most first.
 # b5: his clubs on the Bottom 5 charts, in the order of `clubs` (then the others, lowest WAA
 # first), space-separated; the number 1 where they are the same as `clubs`; left out on FanGraphs.
+# A seventh field, only for a player who is one of a position's Bottom 5 somewhere: those clubs
+# (the pages link to a Bottom 5 chart from the WAR pages only for these).
 # war: his WAR with his best club (summed over his positions there); clubs: his clubs on the
 # team pages, most WAR first, space-separated; views: one grid position and the eras he is on
 # it, "of 1876 1901 1961" ("" if none). A build that reads fewer charts than it should, or a chart without a player table,
@@ -74,6 +76,16 @@ b5 <- if (length(b5_files)) do.call(rbind, lapply(b5_files, function(f) { e <- e
   data.frame(id = character(0), name = character(0), war = numeric(0), club = character(0))
 b5_waa <- if (nrow(b5)) aggregate(war ~ id + club, data = b5, FUN = sum) else b5[, c("id", "club", "war")]
 b5_clubs <- lapply(split(b5_waa, b5_waa$id), function(d) setNames(d$war, d$club))
+# Where he is one of a position's Bottom 5 (not a greyed Top 5 line): from the build record of
+# the Bottom 5 charts (the stage's if this build rendered them, else the served one)
+bottom_clubs <- list()
+if (src == "br") {
+  mf <- file.path(c(stage, served), "build", "manifest_bottom5.json"); mf <- mf[file.exists(mf)]
+  if (!length(mf)) stop("no build/manifest_bottom5.json in ", stage, " or ", served)
+  for (j in fromJSON(mf[1], simplifyVector = FALSE)) if (is.null(j$since)) for (id in unlist(j$bottom_ids))
+    bottom_clubs[[id]] <- union(bottom_clubs[[id]], j$team)
+  if (!length(bottom_clubs)) stop(mf[1], ": no Bottom 5 players")
+}
 names_of <- rbind(team[, c("id", "name")], grid[, c("id", "name")], b5[, c("id", "name")])
 names_of <- names_of[!duplicated(names_of$id), ]
 
@@ -105,7 +117,8 @@ rows <- lapply(seq_along(ids), function(i) {
   c(list(id, names_of$name[i], round(w, 1),
          if (is.null(clubs[[id]])) "" else paste(clubs[[id]], collapse = " "),
          if (is.na(views[id])) "" else views[[id]]),
-    if (src == "br") list(if (is.null(on_b5)) "" else if (identical(on_b5, clubs[[id]])) 1L else paste(on_b5, collapse = " ")))
+    if (src == "br") c(list(if (is.null(on_b5)) "" else if (identical(on_b5, clubs[[id]])) 1L else paste(on_b5, collapse = " ")),
+                       if (!is.null(bottom_clubs[[id]])) list(paste(intersect(on_b5, bottom_clubs[[id]]), collapse = " "))))
 })
 rows <- rows[order(-vapply(rows, function(r) r[[3]], 0), vapply(rows, function(r) r[[2]], ""))]
 dir.create(dirname(out), showWarnings = FALSE, recursive = TRUE)

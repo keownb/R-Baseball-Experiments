@@ -121,7 +121,7 @@ bottom5_chart <- function(job) {
   players <- bind_rows(tot %>% filter(is_top) %>% mutate(kind = "top"), bottom %>% mutate(kind = "bottom")) %>%
     transmute(chart = job$id, team = tc, position = as.character(position), kind, player_ID, name = name_common,
               seasons, first, last, WAA = round(total, 2)) %>% arrange(position, kind, WAA)
-  list(id = job$id, team = tc, since = job$since, n_positions = n_pos, players = players,
+  list(id = job$id, team = tc, since = job$since, n_positions = n_pos, players = players, bottom_ids = as.list(unique(bottom$player_ID)),   # the Bottom 5 players, for the site's player index
        postseason = meta$postseason_years, last_place = as.list(setNames(lp$level, lp$yearID)), last_place_through = LAST_THROUGH, n_awards_top = meta$layers$awards, n_awards_bottom = nrow(aw),
        n_top_labels = meta$layers$labels, n_bottom_labels = nrow(lab),
        tag_entities = tagged$entities, tag_texts = tagged$texts_tagged, tag_ids_missing = tagged$ids_missing, tag_ids_malformed = tagged$ids_malformed,
