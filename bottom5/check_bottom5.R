@@ -38,14 +38,18 @@ for (m in man) {
   lgd_w <- function(i) as.numeric(sub("^.* data-w='([-0-9.]+)'.*$", "\\1", x[i]))
   style_of <- function(l, what) sub(sprintf("^.*[' ]%s: ([^;]+);.*$", what), "\\1", l)
   drawn <- grep("^<line ", x[which(x == "<g class='lyr-lastplace'>") + 1], value = TRUE)     # a last-place line of the chart, if it has one
+  # the keys: only the levels the club has a season of, from left to right division, league, baseball
+  has <- rev(sort(unique(as.integer(unlist(m$last_place))))); k <- length(has)
+  want_lab <- c("Last in baseball", "Last in league", "Last in division")[has]
+  if (k == 0) ok(length(ll) == 0, paste(m$id, "no last-place season: no Last Place legend")) else
   ok(length(ll) == 1 && length(lps) == 1 && !grepl("data-row", x[ll], fixed = TRUE) &&
        sub("^<text [^>]*>([^<]*)</text>$", "\\1", x[ll + 1]) == "Last Place" &&
-       all(startsWith(x[ll + 2:4], "<line ")) && x[ll + 8] == "</g>" &&
-       identical(sub("^<text [^>]*>([^<]*)</text>$", "\\1", x[ll + 5:7]), c("Worst in MLB", "Worst in league", "Last in division")) &&
-       identical(grepl("stroke-dasharray", x[ll + 2:4]), c(FALSE, TRUE, TRUE)) && all(grepl("stroke: #A63D2F;", x[ll + 2:4], fixed = TRUE)) &&
-       all(style_of(x[ll + 2:4], "stroke-width") == "0.85") && all(style_of(x[ll + 2:4], "stroke-opacity") == "0.50") &&
+       all(startsWith(x[ll + 1 + seq_len(k)], "<line ")) && x[ll + 2 + 2 * k] == "</g>" &&
+       identical(sub("^<text [^>]*>([^<]*)</text>$", "\\1", x[ll + 1 + k + seq_len(k)]), want_lab) &&
+       identical(grepl("stroke-dasharray", x[ll + 1 + seq_len(k)]), has != 1L) && all(grepl("stroke: #A63D2F;", x[ll + 1 + seq_len(k)], fixed = TRUE)) &&
+       all(style_of(x[ll + 1 + seq_len(k)], "stroke-width") == "0.85") && all(style_of(x[ll + 1 + seq_len(k)], "stroke-opacity") == "0.50") &&
        lgd_x(ll) < lgd_x(lps) && lgd_w(ll) > 0 && abs(lgd_x(ll) + lgd_w(ll) - lgd_x(lps)) < 0.011,
-     paste(m$id, "Last Place legend: its title, three keys in the lines' own drawing, three labels, left of Postseason"))
+     paste(m$id, "Last Place legend: its title, a key for each level the club has (division, league, baseball) in the lines' own drawing, left of Postseason"))
   ok(length(drawn) == 0 || (all(style_of(drawn, "stroke-width") == "0.85") && all(style_of(drawn, "stroke-opacity") == "0.50") && all(grepl("stroke: #A63D2F;", drawn, fixed = TRUE))),
      paste(m$id, "last-place lines are not drawn as their keys are"))
   # each layer's lines: from its opening tag to the next </g>

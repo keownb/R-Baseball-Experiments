@@ -39,7 +39,7 @@ LAST_LINETYPES <- c("solid", "dashed", "dotted")
 # draws its lines (same colour, opacity, width and line type: no override), and a group of its own
 # in the file (lgd-lastplace) that the page hides with the Last Place switch. All three are in
 # every chart's legend, whether or not the club has a season of each.
-LAST_LABELS <- c("Worst in MLB", "Worst in league", "Last in division")
+LAST_LABELS <- c("Last in baseball", "Last in league", "Last in division")   # by level; the legend lists them the other way round (the owner, 2026-12-17: division, league, baseball from left to right)
 LAST_TITLE <- "Last Place"
 # Seasons Lahman does not have yet come from standings_<year>.csv beside this script (2026: MLB
 # Stats API standings, fetched once on 2026-12-16 with the owner's OK; never fetched by a build).
@@ -95,12 +95,11 @@ bottom5_chart <- function(job) {
   p <- p +
     # the site's chart: one layer per level, with the level as its opacity (0.5 for every level, the
     # scale below), which gives the three their own legend; colour, width and line type are the
-    # layer's own, so a key is drawn as its lines are. A level the club has no season of is a layer
-    # of one row without a year: no line, but its key. The card: as before, no keys
-    (if (site) switchable("names", TRUE, lapply(seq_along(LAST_LEVELS), function(k) {
-      rows <- lp[lp$level == k, "yearID"]; if (nrow(rows) == 0) rows <- data.frame(yearID = NA_real_)
-      geom_vline(data = rows, aes(xintercept = yearID, alpha = !!LAST_LABELS[[k]]), linetype = LAST_LINETYPES[k], colour = RUST, linewidth = 0.4,
-                 key_glyph = "path", na.rm = TRUE) }))
+    # layer's own, so a key is drawn as its lines are. Only the levels the club has a season of get
+    # a key, as the Postseason legend lists only what the club has (the owner, 2026-12-17). The card: no keys
+    (if (site) switchable("names", TRUE, lapply(sort(unique(lp$level)), function(k) {
+      geom_vline(data = lp[lp$level == k, "yearID"], aes(xintercept = yearID, alpha = !!LAST_LABELS[[k]]), linetype = LAST_LINETYPES[k], colour = RUST, linewidth = 0.4,
+                 key_glyph = "path") }))
      else lapply(sort(unique(lp$level)), function(k) geom_vline(data = lp[lp$level == k, ], aes(xintercept = yearID), linetype = LAST_LINETYPES[k], colour = RUST, alpha = 0.5, linewidth = 0.4))) +
     geom_hline(yintercept = 0, colour = "gray55", linewidth = 0.3) +
     geom_line(data = season_path(d, "stint_id", "cumWAR"), aes(x = px, y = py, group = stint_id, color = !!BOT_KEY), linewidth = 1) +
@@ -115,7 +114,7 @@ bottom5_chart <- function(job) {
       values = setNames(c(TOP_GREY, RUST, "gray75"), c(TOP_KEY, BOT_KEY, OTHER_KEY)))) +
     guides(color = guide_legend(order = 1, override.aes = list(linewidth = c(1.2, 1, 0.3)))) +
     # the Last Place legend: first in the second row, then Postseason and Awards as on a team chart
-    (if (site) list(scale_alpha_manual(name = LAST_TITLE, breaks = LAST_LABELS, values = setNames(rep(0.5, 3), LAST_LABELS)),
+    (if (site) list(scale_alpha_manual(name = LAST_TITLE, breaks = rev(LAST_LABELS), values = setNames(rep(0.5, 3), LAST_LABELS)),
       guides(alpha = guide_legend(order = 2), linetype = guide_legend(order = 3),
              shape = guide_legend(order = 4, theme = theme(legend.key.width = unit(0.6, "cm"))),
              size = guide_legend(order = 4, theme = theme(legend.key.width = unit(0.6, "cm"))),
